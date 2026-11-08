@@ -1,0 +1,21 @@
+{
+  "baseline_commit": "a8cebc3a46617def68ca65cc276be185d067f355",
+  "original_builder_sha256": "a1412f9756a344de25cb88f858ac9706db433d61c8bf5dfc6f6648cc79d26ff5",
+  "repository_builder_sha256": "a1412f9756a344de25cb88f858ac9706db433d61c8bf5dfc6f6648cc79d26ff5",
+  "normalization": "UTF-8 without BOM; LF line endings",
+  "evidence_sha256": "d8fb64dd49de4d866126c8a515c8580f92a4d0dec6b236c4ff81c7a9cf729ab9",
+  "publication": {
+    "status": "GUARDED_RESPONSE_REVIEW_PUBLISHED",
+    "active_catalog_sha256": "4211c8acb5574a31b963fe5e3479fc2e73364b9d034b2308ddf35f957b9399f2",
+    "catalog_items": 2,
+    "new_response_evidence_refs": 74,
+    "existing_findings_unchanged": true,
+    "decision_history_preserved": 1,
+    "backup_directory": "/mnt/nexus-copilot-mQTssj/guarded-response-publication-backup-5bv2bnmr",
+    "service_restarted": false,
+    "signals_sent_by_publication": 0,
+    "production_automated_response_enabled": false
+  },
+  "browser_observation": "User screenshot displayed SIGTERM, return code -15, 6 of 12 files, controlled-test and no DFP/model invocation.",
+  "private_audit_or_catalog_copied_to_repository": false
+}
