@@ -349,6 +349,7 @@ export function buildNexusSnapshot(
     hours?: number;
     generatedAt?: string;
     aiAvailable?: boolean;
+    analysisProfile?: "legacy-severity" | "endpoint-evidence";
     lookupStatuses?: Record<string, "matched" | "not_found" | "conflict" | "unavailable" | "source_unavailable">;
   } = {}
 ) {
@@ -376,9 +377,12 @@ export function buildNexusSnapshot(
       ? options.hours ?? 24
       : 24;
 
-  const aiAvailable =
-    options.aiAvailable !==
-    false;
+  const analysisProfile = options.analysisProfile ?? "legacy-severity";
+  if (!["legacy-severity", "endpoint-evidence"].includes(analysisProfile)) {
+    throw new Error("Unsupported snapshot analysis profile");
+  }
+  const legacyAiEnabled = analysisProfile === "legacy-severity";
+  const aiAvailable = legacyAiEnabled && options.aiAvailable !== false;
 
   const ais =
     aiAvailable
@@ -399,7 +403,7 @@ export function buildNexusSnapshot(
         const l =
           level(r);
 
-        const lookupStatus = options.lookupStatuses?.[eventUid(r) ?? ""];
+        const lookupStatus = legacyAiEnabled ? options.lookupStatuses?.[eventUid(r) ?? ""] : undefined;
         const c = lookupStatus && lookupStatus !== "matched"
           ? { status: lookupStatus === "source_unavailable" ? "unavailable" : lookupStatus, method: null, event: null }
           : correlateWazuhAi(
@@ -743,6 +747,16 @@ export function buildNexusSnapshot(
         : [],
 
     meta: {
+      analysis_profile: analysisProfile,
+      legacy_severity_enrichment: legacyAiEnabled ? "enabled" : "disabled",
+      analysis_contract: {
+        file_rule_findings: "separate-named-review",
+        file_rule_review_path: "/nexus/decision-review.html",
+        file_rule_findings_in_snapshot_counts: false,
+        dfp_score_semantics: "reconstruction-error",
+        dfp_context_attached_to_snapshot: false,
+        accepted_live_cutover: false,
+      },
       production_ready: false,
       automated_response_allowed: false,
       demo: false,
@@ -757,9 +771,11 @@ export function buildNexusSnapshot(
         "EDRXDR-Morpheus",
 
       description:
-        aiAvailable
-          ? "Exact event_uid AI correlation only; no timestamp, rule, host, hash, or proximity joins."
-          : "Wazuh loaded; AI API unavailable. No AI result is inferred.",
+        !legacyAiEnabled
+          ? "Wazuh snapshot; legacy severity enrichment disabled by profile. File-rule findings are separately reviewed; DFP context is not inferred."
+          : aiAvailable
+            ? "Exact event_uid AI correlation only; no timestamp, rule, host, hash, or proximity joins."
+            : "Wazuh loaded; AI API unavailable. No AI result is inferred.",
     },
   };
 }
