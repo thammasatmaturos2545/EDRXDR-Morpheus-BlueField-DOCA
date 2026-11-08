@@ -49,11 +49,25 @@ async function handle(request: Request, write: boolean) {
   const authorization = request.headers.get('authorization') || '';
   if (authorization.length > 512 || !/^Basic [A-Za-z0-9+/]+={0,2}$/.test(authorization))
     return reply({ error: 'AUTH_REQUIRED' }, 401);
-  // Browser requests must be same-origin; never trust forwarded host headers here.
+  // Public origin is an operator pin, never inferred from forwarded headers.
+  const configuredOrigin = process.env.NEXUS_DECISION_REVIEW_PUBLIC_ORIGIN;
+  let reviewOrigin = url.origin;
+  if (configuredOrigin !== undefined) {
+    try {
+      const pinned = new URL(configuredOrigin);
+      if (!['http:', 'https:'].includes(pinned.protocol) ||
+          pinned.origin !== configuredOrigin || pinned.username || pinned.password)
+        throw Error();
+      reviewOrigin = pinned.origin;
+    } catch {
+      return reply({ error: 'REVIEW_ORIGIN_NOT_PINNED' }, 503);
+    }
+  }
   const site = request.headers.get('sec-fetch-site');
   const origin = request.headers.get('origin');
   if ((site && !['same-origin', 'none'].includes(site)) ||
-      (origin !== null && origin !== url.origin) || (write && origin !== url.origin))
+      (origin !== null && origin !== reviewOrigin) ||
+      (write && origin !== reviewOrigin))
     return reply({ error: 'ORIGIN_REJECTED' }, 403);
   if (inFlight >= 2) return reply({ error: 'DECISION_REVIEW_BUSY' }, 503);
   inFlight++;

@@ -1,0 +1,26 @@
+# Named review and controlled finding — 2026-11-08
+
+- Baseline commit: 7223d67d3591a04dc96c23e7b7080fef2a46b0a9
+- Active frontend: /mnt/nexus-copilot-mQTssj/release-review-origin-a_jng4wz/frontend
+- Source backup: /mnt/nexus-copilot-mQTssj/review-login-origin-source-backup-foc0wo9r
+- Explicit reviewer Login/Logout; credentials in page memory only.
+- GET/POST use explicit Authorization and omit ambient browser credentials.
+- Public origin pinned to http://127.0.0.1:13006; foreign/missing POST origins remain rejected.
+- 18 API/UI groups, named-login regression, full TypeScript and build passed.
+- Reviewer password recovery and login rename preserved actor identity and decision history.
+- Browser screenshot confirms one investigating decision with revision evidence available.
+- Controlled finding: rule-count 6, 19 match-prefix refs; all 79 captured records retained.
+- Four capture cases: quiet/bulk/rename no match; rewrite-rename one match.
+- Capture issued no process signals; child processes completed naturally.
+- Controller metadata event is retained and classified separately in each case.
+- Production catalog is controlled-test, experimental, coverage unknown, investigate only.
+- Current catalog SHA256: d7322a32fe4c793cdd383192482a13bf35938a926778e7ec1b0de67e00463e60
+- Anchor catalog SHA256: 9b927083bfb9de4f5ee94ce2beb078a1124d821b8ad6afbd50ca3ea9639f342e
+- Publication backup: /mnt/nexus-copilot-mQTssj/controlled-review-publication-izxz67xi
+- Controlled source candidate: /mnt/nexus-copilot-mQTssj/file-rule-review-candidate-MKO0DRBG
+- Capture: /var/tmp/edrxdr-response-lab/run-capture-g6q4ffeo
+- Catalog candidate: /mnt/nexus-copilot-mQTssj/controlled-review-catalog-0wsw3h5t
+- No DFP alert publication, accepted BERT cutover or permanent automated response.
+- Inotify does not establish writer-process identity.
+- Private registries, credentials, decisions and captures remain outside Git.
+- Next: preserve checkpoint, then design DFP/context integration and guarded action separately.

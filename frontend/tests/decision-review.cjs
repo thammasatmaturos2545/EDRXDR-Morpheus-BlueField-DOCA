@@ -74,6 +74,40 @@ function find(node, match) {
 const tick = () => new Promise(setImmediate);
 
 async function main() {
+
+  await test('operator-pinned tunnel origin works without trusting forwarded headers', async () => {
+    const environment = {
+      NEXUS_DECISION_REVIEW_ENABLED: '1',
+      NEXUS_DECISION_CATALOG_SHA256: hash,
+      NEXUS_DECISION_REVIEW_PUBLIC_ORIGIN: 'http://127.0.0.1:13006',
+    };
+    const r = loadRoute({environment, worker: async () =>
+      ({status:200, body:{synthetic:true}})});
+    const origin = 'http://127.0.0.1:13006';
+    const get = headers => new Request(api, {headers:{authorization,...headers}});
+    assert.equal((await r.route.GET(get({origin}))).status,200);
+    assert.equal((await r.route.POST(post({}, {origin}))).status,200);
+    for (const wrong of ['http://foreign.invalid','http://127.0.0.1:3006']) {
+      assert.equal((await r.route.GET(get({origin:wrong}))).status,403);
+      assert.equal((await r.route.POST(post({}, {origin:wrong}))).status,403);
+    }
+    const missing=post({}); missing.headers.delete('origin');
+    assert.equal((await r.route.POST(missing)).status,403);
+    assert.equal((await r.route.POST(post({}, {
+      origin:'http://foreign.invalid',
+      'x-forwarded-host':'127.0.0.1:13006',
+      'x-forwarded-proto':'http'
+    }))).status,403);
+    assert.equal((await r.route.POST(post({}, {
+      origin, 'sec-fetch-site':'cross-site'
+    }))).status,403);
+    const bad=loadRoute({environment:{
+      ...environment,NEXUS_DECISION_REVIEW_PUBLIC_ORIGIN:origin+'/path'
+    }});
+    assert.equal((await bad.route.GET(get({origin}))).status,503);
+    assert.equal(bad.calls(),0);
+  });
+
   await test('worker uses fixed executable and private root; credentials only on stdin', async () => {
     let received, args, options;
     const code = ts.transpileModule(fs.readFileSync(path.join(root, 'src/lib/decision-review.ts'), 'utf8'), {

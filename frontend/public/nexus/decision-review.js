@@ -9,6 +9,21 @@
     'rule-count': 'จำนวนตามกฎตรวจจับ', 'classifier-score': 'คะแนนจากตัวจำแนก' };
   const coverageNames = { verified: 'ตรวจสอบความครอบคลุมแล้ว', incomplete: 'ข้อมูลไม่ครบ', unknown: 'ยังไม่ยืนยันความครอบคลุม' };
   let report = null, loading = false;
+  let reviewerAuthorization = null, sessionVersion = 0;
+  const loginForm = document.getElementById('review-login');
+  const loginName = document.getElementById('review-login-name');
+  const loginPassword = document.getElementById('review-login-password');
+  const logout = document.getElementById('review-logout');
+  function authHeaders(extra = {}) {
+    return { ...extra, ...(reviewerAuthorization ? { Authorization: reviewerAuthorization } : {}) };
+  }
+  function endSession(message) {
+    sessionVersion++; reviewerAuthorization = null; report = null;
+    pending.clear(); list.replaceChildren(); auth.hidden = false;
+    if (loginPassword) loginPassword.value = '';
+    if (logout) logout.disabled = true;
+    status.textContent = message;
+  }
   function el(tag, text, cls) {
     const node = document.createElement(tag);
     if (text !== undefined) node.textContent = String(text);
@@ -84,21 +99,28 @@
         save.disabled = action.disabled = reason.disabled = true;
         message.textContent = 'กำลังบันทึก…';
         const body = pending.get(row.alert_id);
+        const version = sessionVersion;
         try {
-          const response = await fetch('/api/nexus/v1/decisions', { method: 'POST', credentials: 'same-origin',
-            cache: 'no-store', redirect: 'error', headers: { 'Content-Type': 'application/json' },
+          const response = await fetch('/api/nexus/v1/decisions', { method: 'POST', credentials: 'omit',
+            cache: 'no-store', redirect: 'error', headers: authHeaders({ 'Content-Type': 'application/json' }),
             body: JSON.stringify(body), signal: AbortSignal.timeout(15000) });
+          if (version !== sessionVersion) return;
+          if (response.status === 401) {
+            endSession('สิทธิ์หมดอายุหรือข้อมูลบัญชีไม่ถูกต้อง กรุณาเข้าสู่ระบบผู้ทบทวนอีกครั้ง'); return;
+          }
           if (response.status === 409) {
             pending.delete(row.alert_id); await load();
             status.textContent = 'ข้อมูลหรือคำตัดสินเปลี่ยนแล้ว กรุณาทบทวนรายการล่าสุดก่อนบันทึกอีกครั้ง'; return;
           }
           if (!response.ok) throw Error();
           const result = await response.json();
+          if (version !== sessionVersion) return;
           if (result.response_executed !== false || result.decision?.request_id !== body.request_id ||
             result.decision?.alert_revision !== body.alert_revision) throw Error();
           pending.delete(row.alert_id); await load();
           if (report) status.textContent = 'บันทึกความเห็นแล้ว ไม่มีการส่งคำสั่งบล็อกหรือแยกเครื่อง';
         } catch {
+          if (version !== sessionVersion) return;
           message.textContent = 'ยังยืนยันผลไม่ได้ กดลองส่งรายการเดิมอีกครั้ง ห้ามถือว่าบล็อกหรือแยกเครื่องแล้ว';
           save.textContent = 'ลองส่งรายการเดิมอีกครั้ง'; save.disabled = false;
         }
@@ -136,21 +158,45 @@
   async function load() {
     if (loading) return;
     loading = true; report = null; list.replaceChildren(); auth.hidden = true;
+    const version = sessionVersion;
     status.textContent = 'กำลังตรวจสิทธิ์และโหลดรายการ…';
     try {
-      const response = await fetch('/api/nexus/v1/decisions', { credentials: 'same-origin',
+      const response = await fetch('/api/nexus/v1/decisions', { credentials: 'omit', headers: authHeaders(),
         cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15000) });
-      if (response.status === 401) { auth.hidden = false; status.textContent = 'ต้องยืนยันตัวตนด้วยบัญชีผู้ทบทวน'; return; }
+      if (version !== sessionVersion) return;
+      if (response.status === 401) {
+        endSession(reviewerAuthorization ? 'Reviewer login หรือ password ไม่ถูกต้อง' : 'กรอกบัญชี named reviewer เพื่อโหลดรายการ'); return;
+      }
       if (response.status === 503) { status.textContent = 'ระบบทบทวนยังไม่เปิดใช้งาน หรือข้อมูลที่รับรองยังไม่พร้อม'; return; }
       if (!response.ok) throw Error();
       const data = await response.json();
+      if (version !== sessionVersion) return;
       if (!['nexus-human-review-v1', 'nexus-human-review-v2'].includes(data.schema_version) || data.automated_response_allowed !== false ||
         data.response_execution_enabled !== false || !Array.isArray(data.items) || data.items.length > 20 ||
         !['viewer', 'reviewer'].includes(data.principal?.role)) throw Error();
       report = data; render();
+      if (logout) logout.disabled = !reviewerAuthorization;
       status.textContent = data.items.length + ' รายการ · ผู้ใช้ ' + data.principal.actor_ref + ' · ไม่มีการตอบสนองอัตโนมัติ';
-    } catch { report = null; list.replaceChildren(); status.textContent = 'โหลดข้อมูลไม่สำเร็จ กรุณาลองใหม่ ไม่มีการสร้างผลตรวจทดแทน'; }
+    } catch { if (version !== sessionVersion) return; report = null; list.replaceChildren(); status.textContent = 'โหลดข้อมูลไม่สำเร็จ กรุณาลองใหม่ ไม่มีการสร้างผลตรวจทดแทน'; }
     finally { loading = false; }
+  }
+  if (loginForm && loginName && loginPassword && logout) {
+    loginForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (loading) return;
+      const name = loginName.value.trim();
+      const password = loginPassword.value;
+      loginPassword.value = '';
+      if (!/^[A-Za-z0-9_-]{1,48}$/.test(name) || password.length < 16 || password.length > 128 ||
+          new TextEncoder().encode(password).length > 256) {
+        status.textContent = 'ตรวจ reviewer login และ password (16–128 ตัวอักษร)'; return;
+      }
+      const bytes = new TextEncoder().encode(name + ':' + password);
+      reviewerAuthorization = 'Basic ' + btoa(String.fromCharCode(...bytes));
+      sessionVersion++; pending.clear();
+      await load();
+    });
+    logout.addEventListener('click', () => endSession('ออกจากระบบผู้ทบทวนแล้ว'));
   }
   filter.addEventListener('change', render);
   document.getElementById('reload').addEventListener('click', load);
