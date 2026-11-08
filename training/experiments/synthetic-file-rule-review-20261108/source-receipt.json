@@ -1,0 +1,9 @@
+{
+  "source_directory": "/mnt/nexus-copilot-mQTssj/file-rule-review-candidate-MKO0DRBG",
+  "source_sha256": {
+    "file_rule_review.py": "bdfde1afe1b7dad66dc7f11230060ace18ca21ed81b4ed41fddeba4f106d19f9",
+    "test_file_rule_review.py": "6011a29f97d09a1f1fc7fcbf661cc15ab78f37af091f18ae7e2e88690f0a0210",
+    "endpoint_lab_rule_20261106.py": "52baf5c3dac644b038246deb5041f1c1d773d47595f616c0b44559d75d273fc6"
+  },
+  "runtime_service_installed": false
+}

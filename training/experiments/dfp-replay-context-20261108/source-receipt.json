@@ -1,0 +1,8 @@
+{
+  "source_directory": "/mnt/nexus-copilot-mQTssj/dfp-context-candidate-lHOB4hpA",
+  "source_sha256": {
+    "dfp_context.py": "c8b247758f3e4671f7823389a3ad6e50ffcf143faef0ca67f90b5605080fed5d",
+    "test_dfp_context.py": "2d55499e86199ec80afc6c651e8ac54bcf4dd272cef18ac705a5e8af68c16ac9"
+  },
+  "runtime_service_installed": false
+}
