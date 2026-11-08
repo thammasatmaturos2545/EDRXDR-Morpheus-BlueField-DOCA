@@ -1,0 +1,21 @@
+{
+  "baseline_commit": "4211920064cc9b5be8f9a922cc77f5e058eff519",
+  "original_builder_sha256": "44ddd8d4df35b110366627f20c7d02984dc6ec9b81f55b4610dac6e5cb469d24",
+  "repository_builder_sha256": "44ddd8d4df35b110366627f20c7d02984dc6ec9b81f55b4610dac6e5cb469d24",
+  "evidence_sha256": "75403b7f09aeae67db823cfe8f004bb0ce4fa3296e5ae0172e9820a4e825599e",
+  "publication": {
+    "status": "DFP_REPLAY_DIAGNOSTICS_PUBLISHED",
+    "active_catalog_sha256": "37fbf430f7c753f69a9f148aaec27176948ec5d1884c71acc6712e21a0736bc7",
+    "catalog_items": 4,
+    "dfp_replay_diagnostics": 2,
+    "existing_findings_unchanged": true,
+    "decision_history_preserved": 1,
+    "backup_directory": "/mnt/nexus-copilot-mQTssj/dfp-replay-review-publication-backup-u8blvi36",
+    "service_restarted": false,
+    "new_inference_or_training": false,
+    "current_dfp_context_attached": false,
+    "automated_response_enabled": false
+  },
+  "browser_verification": "User screenshots show two experimental replay diagnostics, native loss, source window times and limitations.",
+  "private_data_copied_to_repository": false
+}
