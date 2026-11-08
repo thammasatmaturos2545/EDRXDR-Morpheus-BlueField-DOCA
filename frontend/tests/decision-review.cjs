@@ -186,6 +186,57 @@ async function main() {
     assert.equal(posts, 1); assert(ui.status.textContent.includes('เปลี่ยนแล้ว'));
     assert.equal(find(ui.list, node => node.tag === 'textarea').disabled, false);
   });
+  await test('old decision shows original evidence and recommendation as literal text', async () => {
+    const data = fixture(); const row = data.items[0];
+    row.history = [{ action: 'agree_recommendation', reason: 'Prior human decision', actor_ref: 'synthetic-reviewer',
+      decided_at: '2026-11-05T00:01:00Z', alert_revision: 'd'.repeat(64) }];
+    row.revision_evidence = { ['d'.repeat(64)]: { detector_id: 'prior-detector', detector_version: 'prior-version',
+      feature_contract: 'synthetic', findings: ['prior finding'], limitations: ['prior limitation'], evidence_refs: [],
+      recommendation: { action: 'investigate', reason: 'prior recommendation <script>literal</script>' } } };
+    const ui = browser(async () => ({ ok: true, status: 200, json: async () => data })); await tick();
+    assert(ui.list.textContent.includes('prior recommendation <script>literal</script>'));
+    assert(ui.list.textContent.includes('คำตัดสินต่อข้อมูลรุ่นก่อน'));
+  });
+  await test('retired alert disables new decisions for named reviewer', async () => {
+    const data = fixture(); data.items[0].retired = true;
+    const ui = browser(async () => ({ ok: true, status: 200, json: async () => data })); await tick();
+    assert(find(ui.list, node => node.tag === 'button').disabled);
+    assert(find(ui.list, node => node.tag === 'textarea').disabled);
+    assert(ui.list.textContent.includes('รายการเก่า อ่านประวัติเท่านั้น'));
+  });
+  await test('missing prior evidence is explicit and never substituted with current recommendation', async () => {
+    const data = fixture(); data.items[0].history = [{ action: 'no_action', reason: 'Prior reason', actor_ref: 'synthetic',
+      decided_at: '2026-11-05T00:01:00Z', alert_revision: 'd'.repeat(64) }];
+    const ui = browser(async () => ({ ok: true, status: 200, json: async () => data })); await tick();
+    assert(ui.list.textContent.includes('ยังไม่มีสำเนาหลักฐานรุ่นนี้'));
+  });
+  await test('v2 evidence keeps identity contract and native loss explicit', async () => {
+    const data = fixture(); data.schema_version = 'nexus-human-review-v2';
+    data.items[0].score = 125.5;
+    data.items[0].evidence_refs = [{ record_ref: 'd'.repeat(64), identity_contract: 'synthetic-journal-reference-1', sha256: 'e'.repeat(64) }];
+    const ui = browser(async () => ({ ok: true, status: 200, json: async () => data })); await tick();
+    assert.equal(ui.list.children.length, 1);
+    assert(ui.list.textContent.includes('synthetic-journal-reference-1'));
+    assert(ui.list.textContent.includes('125.5'));
+  });
+  await test('v2 evidence renders every reference through the 256 member bound', async () => {
+    for (const count of [12, 256]) {
+      const data = fixture(); data.schema_version = 'nexus-human-review-v2';
+      data.items[0].evidence_refs = Array.from({ length: count }, (_, i) => ({
+        record_ref: crypto.createHash('sha256').update('synthetic-ui-member-' + i).digest('hex'),
+        identity_contract: 'synthetic-journal-reference-1', sha256: 'e'.repeat(64),
+      }));
+      const ui = browser(async () => ({ ok: true, status: 200, json: async () => data })); await tick();
+      assert.equal(ui.list.children.length, 1);
+      for (const ref of data.items[0].evidence_refs) assert(ui.list.textContent.includes(ref.record_ref));
+      assert.equal(data.response_execution_enabled, false);
+    }
+  });
+  await test('unsupported catalog schema displays no score facts', async () => {
+    const data = fixture(); data.schema_version = 'unrecognized-schema';
+    const ui = browser(async () => ({ ok: true, status: 200, json: async () => data })); await tick();
+    assert.equal(ui.list.children.length, 0);
+  });
   console.log(`DECISION_REVIEW_API_UI_GROUPS=${groups}; SYNTHETIC_ONLY=True`);
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

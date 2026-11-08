@@ -104,12 +104,30 @@
         }
       });
       decision.append(actionLabel, reasonLabel, save, message); card.append(decision);
+      if (row.retired === true) {
+        action.disabled = reason.disabled = save.disabled = true;
+        message.textContent = 'รายการเก่า อ่านประวัติเท่านั้น ไม่มีการรับคำตัดสินใหม่';
+      }
       const history = el('details'); history.append(el('summary', 'ประวัติการตัดสินใจ (' + row.history.length + ')'));
       const entries = el('ol', undefined, 'history');
       row.history.forEach(record => {
         const entry = el('li'); entry.append(el('strong', labels[record.action]),
           el('p', record.reason), el('small', record.actor_ref + ' · ' + date(record.decided_at)));
-        entries.append(entry);
+        const reviewed = row.revision_evidence?.[record.alert_revision];
+        entry.append(el('small', record.alert_revision === row.alert_revision
+          ? 'คำตัดสินต่อข้อมูลรุ่นที่แสดง' : 'คำตัดสินต่อข้อมูลรุ่นก่อน'));
+        const prior = el('details');
+        prior.append(el('summary', 'หลักฐานและคำแนะนำ ณ วันที่ตัดสินใจ'));
+        if (reviewed) {
+          prior.append(el('pre', JSON.stringify({ alert_revision: record.alert_revision,
+            detector_id: reviewed.detector_id, detector_version: reviewed.detector_version,
+            feature_contract: reviewed.feature_contract, findings: reviewed.findings,
+            limitations: reviewed.limitations, evidence_refs: reviewed.evidence_refs,
+            recommendation: reviewed.recommendation }, null, 2)));
+        } else {
+          prior.append(el('p', 'ยังไม่มีสำเนาหลักฐานรุ่นนี้ อย่านำคำตัดสินเดิมไปอ้างกับคำแนะนำใหม่'));
+        }
+        entry.append(prior); entries.append(entry);
       });
       if (!row.history.length) entries.append(el('li', 'ยังไม่มีการตัดสินใจ'));
       history.append(entries); card.append(history); list.append(card);
@@ -126,7 +144,7 @@
       if (response.status === 503) { status.textContent = 'ระบบทบทวนยังไม่เปิดใช้งาน หรือข้อมูลที่รับรองยังไม่พร้อม'; return; }
       if (!response.ok) throw Error();
       const data = await response.json();
-      if (data.schema_version !== 'nexus-human-review-v1' || data.automated_response_allowed !== false ||
+      if (!['nexus-human-review-v1', 'nexus-human-review-v2'].includes(data.schema_version) || data.automated_response_allowed !== false ||
         data.response_execution_enabled !== false || !Array.isArray(data.items) || data.items.length > 20 ||
         !['viewer', 'reviewer'].includes(data.principal?.role)) throw Error();
       report = data; render();

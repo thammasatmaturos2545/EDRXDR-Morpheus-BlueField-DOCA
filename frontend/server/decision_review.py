@@ -15,6 +15,8 @@ import sys
 MAX_CATALOG = 512 * 1024
 MAX_REQUEST = 4096
 MAX_ALERTS = 20
+MAX_EVIDENCE_REFS_V1 = 8
+MAX_EVIDENCE_REFS_V2 = 256
 MAX_HISTORY = 100
 HASH = re.compile(r'^[a-f0-9]{64}$')
 IDENT = re.compile(r'^[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}$')
@@ -96,7 +98,7 @@ def parse_json(raw, status=400):
 
 def validate_catalog(value):
     need(exact(value, ('schema_version', 'generated_at', 'automated_response_allowed', 'items')))
-    need(value['schema_version'] == 'nexus-human-review-v1'
+    need(value['schema_version'] in ('nexus-human-review-v1', 'nexus-human-review-v2')
          and value['automated_response_allowed'] is False)
     timestamp(value['generated_at'])
     need(type(value['items']) is list and len(value['items']) <= MAX_ALERTS)
@@ -130,10 +132,16 @@ def validate_catalog(value):
             need(type(row[key]) is list and 1 <= len(row[key]) <= 8)
             for item in row[key]: text(item, 500)
         refs = row['evidence_refs']
-        need(type(refs) is list and 1 <= len(refs) <= 8)
+        max_refs = MAX_EVIDENCE_REFS_V1 if value['schema_version'] == 'nexus-human-review-v1' else MAX_EVIDENCE_REFS_V2
+        need(type(refs) is list and 1 <= len(refs) <= max_refs)
         for ref in refs:
-            need(exact(ref, ('event_uid', 'sha256')))
-            need(all(type(ref[k]) is str and HASH.fullmatch(ref[k]) for k in ref))
+            if value['schema_version'] == 'nexus-human-review-v1':
+                need(exact(ref, ('event_uid', 'sha256')))
+                need(all(type(ref[k]) is str and HASH.fullmatch(ref[k]) for k in ref))
+            else:
+                need(exact(ref, ('record_ref', 'identity_contract', 'sha256')))
+                need(all(type(ref[k]) is str and HASH.fullmatch(ref[k]) for k in ('record_ref', 'sha256')))
+                need(type(ref['identity_contract']) is str and IDENT.fullmatch(ref['identity_contract']))
         recommendation = row['recommendation']
         need(exact(recommendation, ('action', 'reason')))
         need(recommendation['action'] in ('investigate', 'consider_endpoint_isolation'))

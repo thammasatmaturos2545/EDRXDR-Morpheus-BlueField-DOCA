@@ -11,7 +11,7 @@ export function runDecisionReview(input: DecisionWorkerRequest, catalogHash: str
   if (!/^[a-f0-9]{64}$/.test(catalogHash)) return Promise.reject(Error('Unpinned catalog'));
   return new Promise((accept, reject) => {
     // Credentials go through stdin, never shell arguments, environment or logs.
-    const child = execFile('python3', ['-B', resolve(process.cwd(), 'server/decision_review.py'),
+    const child = execFile('python3', ['-B', resolve(process.cwd(), 'server/revision_worker.py'),
       '--root', ROOT, '--catalog-sha256', catalogHash], {
       timeout: 8000, maxBuffer: 16 * 1024 * 1024, encoding: 'utf8', windowsHide: true,
     }, (error, stdout) => {
