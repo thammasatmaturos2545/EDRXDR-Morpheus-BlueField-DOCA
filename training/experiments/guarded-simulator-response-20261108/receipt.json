@@ -1,0 +1,89 @@
+{
+  "baseline_commit": "ca6761040c72ae52a9f449e5bfb3b5df4fb56515",
+  "result": {
+    "status": "GUARDED_ENROLLED_SIMULATOR_RESPONSE_PASS",
+    "cases": [
+      {
+        "case": "quiet",
+        "decisions": 0,
+        "rule_response_count": 0,
+        "child_return_code": 0,
+        "renamed_helper_files": 0,
+        "processing_seconds": 0.83,
+        "cleanup_signal_count": 0,
+        "filesystem_source": "local-inotify-scratch-only",
+        "writer_process_attribution_verified": false,
+        "target": "registered-simulator-child-only"
+      },
+      {
+        "case": "bulk",
+        "decisions": 0,
+        "rule_response_count": 0,
+        "child_return_code": 0,
+        "renamed_helper_files": 0,
+        "processing_seconds": 3.085,
+        "cleanup_signal_count": 0,
+        "filesystem_source": "local-inotify-scratch-only",
+        "writer_process_attribution_verified": false,
+        "target": "registered-simulator-child-only"
+      },
+      {
+        "case": "rename",
+        "decisions": 0,
+        "rule_response_count": 0,
+        "child_return_code": 0,
+        "renamed_helper_files": 12,
+        "processing_seconds": 3.079,
+        "cleanup_signal_count": 0,
+        "filesystem_source": "local-inotify-scratch-only",
+        "writer_process_attribution_verified": false,
+        "target": "registered-simulator-child-only"
+      },
+      {
+        "case": "rewrite-rename",
+        "decisions": 1,
+        "rule_response_count": 1,
+        "child_return_code": -15,
+        "renamed_helper_files": 6,
+        "processing_seconds": 1.336,
+        "cleanup_signal_count": 0,
+        "filesystem_source": "local-inotify-scratch-only",
+        "writer_process_attribution_verified": false,
+        "target": "registered-simulator-child-only",
+        "stopped_before_all_helper_files_processed": true
+      }
+    ],
+    "rule_response_count": 1,
+    "cleanup_signal_count": 0,
+    "git_and_selected_services_preserved": true,
+    "production_response_enabled": false,
+    "reviewer_decision_used_as_action_grant": false,
+    "dfp_or_model_invoked": false,
+    "general_detection_quality_accepted": false,
+    "audit_sha256": "fad0d5441107adb1af20e1d698208a7a9930360cb979868e4c8ca9b272e26b8d"
+  },
+  "private_evidence_on_vm": "/var/tmp/edrxdr-response-lab/run-guarded-jgwfl8ai",
+  "source_sha256": {
+    "endpoint_lab_controller_20261106.py": "6e02f4808a25d192b4f3587575614825a7fb3bffe3f8324e4e667bc3f9199439",
+    "endpoint_lab_linux_20261106.py": "7ea0c6cc836bfb95c38e047c36ebcc4ae26e63e48fdee9b72667a4e104e9e9a8",
+    "endpoint_lab_rule_20261106.py": "52baf5c3dac644b038246deb5041f1c1d773d47595f616c0b44559d75d273fc6",
+    "endpoint_lab_simulator_20261106.py": "a501ed56e570afc8e1c90cbeff48299d4292b12aada0c9525e893797b7d46caf",
+    "guarded_lab_response.py": "ef22d5c868c65ae560517754c16eeeaf96f008988382687d89bdb0963838f0b6",
+    "lab_response_gate.py": "d13e341c86d7d9daacbaee098df1e9318aa5af9586d65f5ae1deaad28cf76d37",
+    "test_guarded_lab_response.py": "aacc511557aa244d6189d3474c5a79ba26e422745b0780d770a224355b781592",
+    "test_lab_response_gate.py": "86b419f295e8c79bebe3cdc864eea8d457bf4872ec664d94866df50a0c62ccb7",
+    "run_guarded_lab.py": "aba81a968a24259577f24b4702d6a97c922fce75c06b077e202455e5debf09f8"
+  },
+  "original_source_sha256": {
+    "endpoint_lab_controller_20261106.py": "6e02f4808a25d192b4f3587575614825a7fb3bffe3f8324e4e667bc3f9199439",
+    "endpoint_lab_linux_20261106.py": "7ea0c6cc836bfb95c38e047c36ebcc4ae26e63e48fdee9b72667a4e104e9e9a8",
+    "endpoint_lab_rule_20261106.py": "52baf5c3dac644b038246deb5041f1c1d773d47595f616c0b44559d75d273fc6",
+    "endpoint_lab_simulator_20261106.py": "a501ed56e570afc8e1c90cbeff48299d4292b12aada0c9525e893797b7d46caf",
+    "guarded_lab_response.py": "b7cb3916b272711c3e3a2bf7f0d084b5929f27d85e8133bd9a8ebaf0e1e95824",
+    "lab_response_gate.py": "13c481cd5c96a1762b3ecce46907a287e43b39f0762536e1d490845846c7a650",
+    "test_guarded_lab_response.py": "691ddc7ad3498c2f8a929655054622244d45fad83d825341a34ae329742cad0a",
+    "test_lab_response_gate.py": "bd82286d6d32761c518b65dc15a22e2a4af1160152ed3b186b21d6171114b248",
+    "run_guarded_lab.py": "aba81a968a24259577f24b4702d6a97c922fce75c06b077e202455e5debf09f8"
+  },
+  "repository_normalization": "CRLF to LF in four Python files; original lab sources unchanged"
+}
