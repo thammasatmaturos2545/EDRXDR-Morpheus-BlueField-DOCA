@@ -13,7 +13,7 @@
     need(data.score_semantics === 'reconstruction-error' && Array.isArray(data.observations) && data.observations.length === 1);
     const row = data.observations[0];
     need(exact(row, 'observation_id window_start_utc window_end_utc scored_at_utc reconstruction_score membership_count model_sha256 delivery_class freshness'));
-    need(row.observation_id === 'cd32b42c1eea48f055f53f78fdfb31bc168c09bc6de2b86c187998b7ca20aeeb' && hex(row.model_sha256) && finite(row.reconstruction_score));
+    need(hex(row.observation_id) && hex(row.model_sha256) && finite(row.reconstruction_score));
     need(Number.isSafeInteger(row.membership_count) && row.membership_count >= 1 && row.membership_count <= 256);
     for (const key of ['window_start_utc','window_end_utc','scored_at_utc']) need(typeof row[key] === 'string' && /(?:Z|\+00:00)$/.test(row[key]) && Number.isFinite(Date.parse(row[key])));
     const start=Date.parse(row.window_start_utc), end=Date.parse(row.window_end_utc), scored=Date.parse(row.scored_at_utc);

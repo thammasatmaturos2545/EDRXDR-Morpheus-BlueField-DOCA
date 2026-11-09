@@ -12,6 +12,10 @@ for(const value of [0,200]){f=fixture();f._source.observation.score=value;assert
 for(const change of [x=>x._index='edrxdr-events',x=>x._id='0'.repeat(64),x=>x._source.full_log='PRIVATE',x=>x._source.production_ready=true,x=>x._source.observation.score=-1,x=>x._source.observation.score_semantics='probability',x=>x._source.observation.record_refs=['2'.repeat(64),'2'.repeat(64)],x=>x._source.observation.subject_ref='0'.repeat(64),x=>x._source.scored_at_utc='2026-11-08T20:49:59Z',x=>x._source.delivery_class='fresh-shadow']){f=fixture();change(f);assert.throws(()=>lib.projectShadowDocument(f,lib.shadowDocumentHash(f._source),now));}
 f=fixture();assert.throws(()=>lib.projectShadowDocument(f,'0'.repeat(64),now));
 f._source.delivery_class='fresh-shadow';f._source.received_at_utc='2026-11-08T20:50:14Z';assert.equal(lib.projectShadowDocument(f,lib.shadowDocumentHash(f._source),now).observations[0].freshness,'stale');
+f=fixture(); assert.equal(lib.projectShadowDocument(f,lib.shadowDocumentHash(f._source),now,id).total,1);
+assert.throws(()=>lib.projectShadowDocument(f,lib.shadowDocumentHash(f._source),now,'9'.repeat(64)));
+assert.throws(()=>lib.projectShadowDocument(f,lib.shadowDocumentHash(f._source),now,'../foreign'));
+console.log('PASS independently pinned document ID/hash; alternate or invalid IDs rejected');
 console.log('PASS strict pinned document, native zero/large loss, historical/stale status and no account/member identifiers in browser projection');
 f=fixture();let reads=0;const oldNow=Date.now; // Transport uses current real date, later than synthetic fixture.
 await lib.readShadowDiagnostic(lib.shadowDocumentHash(f._source),async(url,opts)=>{reads++;assert.equal(url,`http://127.0.0.1:9200/edrxdr-dfp-shadow-v1/_doc/${id}`);assert.equal(opts.method,'GET');assert.equal(opts.redirect,'error');return Response.json(f);});assert.equal(reads,1);
@@ -23,7 +27,7 @@ const route=compile('src/app/api/nexus/v1/dfp-diagnostic/route.ts',name=>name===
 const req={url:'http://local/api/nexus/v1/dfp-diagnostic'};
 assert.equal((await route.GET(req)).status,401);authorized=true;assert.equal((await route.GET(req)).status,503);
 env.NEXUS_DFP_DIAGNOSTIC_ENABLED='1';env.NEXUS_DFP_DIAGNOSTIC_PROFILE='bad';assert.equal((await route.GET(req)).status,503);
-env.NEXUS_DFP_DIAGNOSTIC_PROFILE='shadow-index';assert.equal((await route.GET(req)).status,503);env.NEXUS_DFP_SHADOW_DOCUMENT_SHA256='a'.repeat(64);
+env.NEXUS_DFP_DIAGNOSTIC_PROFILE='shadow-index';assert.equal((await route.GET(req)).status,503);env.NEXUS_DFP_SHADOW_DOCUMENT_SHA256='a'.repeat(64); env.NEXUS_DFP_SHADOW_DOCUMENT_ID='../foreign'; assert.equal((await route.GET(req)).status,503); delete env.NEXUS_DFP_SHADOW_DOCUMENT_ID;
 assert.equal((await route.GET({url:req.url+'?path=secret'})).status,400);assert.equal(readsNew,0);
 let release;hold=new Promise(r=>release=r);const pending=route.GET(req);await new Promise(r=>setImmediate(r));assert.equal((await route.GET(req)).status,503);release();assert.equal((await pending).status,200);assert.equal(readsNew,1);assert.equal(readsOld,0);
 hold=null;delete env.NEXUS_DFP_DIAGNOSTIC_PROFILE;env.NEXUS_DFP_DIAGNOSTIC_SHA256='b'.repeat(64);assert.equal((await route.GET(req)).status,200);assert.equal(readsOld,1);

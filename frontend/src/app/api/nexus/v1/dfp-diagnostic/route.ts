@@ -15,7 +15,8 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "DFP diagnostic unavailable" }, { status: 503, headers });
   if (profile === "shadow-index") {
     const pin = process.env.NEXUS_DFP_SHADOW_DOCUMENT_SHA256 || "";
-    if (!/^[0-9a-f]{64}$/.test(pin))
+    const documentId = process.env.NEXUS_DFP_SHADOW_DOCUMENT_ID || "cd32b42c1eea48f055f53f78fdfb31bc168c09bc6de2b86c187998b7ca20aeeb";
+    if (!/^[0-9a-f]{64}$/.test(pin) || !/^[0-9a-f]{64}$/.test(documentId))
       return NextResponse.json({ error: "DFP diagnostic unavailable" }, { status: 503, headers });
     if (new URL(request.url).search)
       return NextResponse.json({ error: "Query not supported" }, { status: 400, headers });
@@ -23,7 +24,7 @@ export async function GET(request: Request) {
     busy = true;
     try {
       const { readShadowDiagnostic } = await import("@/lib/dfp-shadow-reader");
-      return NextResponse.json(await readShadowDiagnostic(pin), { headers });
+      return NextResponse.json(await readShadowDiagnostic(pin, undefined, documentId), { headers });
     } catch { return NextResponse.json({ error: "DFP diagnostic unavailable" }, { status: 503, headers }); }
     finally { busy = false; }
   }
