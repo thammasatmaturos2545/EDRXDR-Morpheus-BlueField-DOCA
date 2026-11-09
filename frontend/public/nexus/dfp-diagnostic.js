@@ -32,6 +32,44 @@
     section.append(make('p','หน้านี้อ่านผลที่จัดเก็บแล้วเท่านั้น ไม่เรียก model และไม่ส่งคำสั่ง response'));
     fragment.append(section); return fragment;
   }
+  function renderGpu(data) {
+    const need=value=>{if(!value) throw Error('Invalid GPU view');};
+    const hex=value=>typeof value==='string' && /^[a-f0-9]{64}$/.test(value);
+    const exact=(value,fields)=>value && typeof value==='object' && !Array.isArray(value) && Object.keys(value).sort().join('|')===fields.split(' ').sort().join('|');
+    need(exact(data,'schema_version processing_mode source agent_id read_complete total artifact_sha256 production_ready automated_response_allowed quality_metrics_evaluated threshold_selected bert_replaced score_semantics observations'));
+    need(data.schema_version==='dfp-gpu-diagnostic-view-1' && data.processing_mode==='saved_gpu_shadow_result' && data.source==='edrxdr-dfp-shadow-v1' && data.agent_id==='003' && data.read_complete===true && data.total===1 && hex(data.artifact_sha256));
+    for(const key of ['production_ready','automated_response_allowed','quality_metrics_evaluated','threshold_selected','bert_replaced']) need(data[key]===false);
+    need(data.score_semantics==='reconstruction-error' && Array.isArray(data.observations) && data.observations.length===1);
+    const row=data.observations[0];
+    need(exact(row,'observation_id window_start_utc window_end_utc scored_at_utc received_at_utc reconstruction_score membership_count model_sha256 delivery_class freshness device gpu_name gpu_uuid morpheus_mode gpu_forward_verified'));
+    need(hex(row.observation_id) && hex(row.model_sha256) && finite(row.reconstruction_score));
+    need(Number.isSafeInteger(row.membership_count) && row.membership_count>=1 && row.membership_count<=256);
+    need(row.device==='cuda:0' && row.gpu_name==='NVIDIA H100 80GB HBM3' && row.gpu_uuid==='GPU-229e9046-c3a4-7d62-4e1b-2266fd475d11' && row.morpheus_mode==='GPU' && row.gpu_forward_verified===true);
+    for(const key of ['window_start_utc','window_end_utc','scored_at_utc','received_at_utc']) need(typeof row[key]==='string' && /(?:Z|\+00:00)$/.test(row[key]) && Number.isFinite(Date.parse(row[key])));
+    const start=Date.parse(row.window_start_utc),end=Date.parse(row.window_end_utc),scored=Date.parse(row.scored_at_utc),received=Date.parse(row.received_at_utc);
+    need(start%300000===0 && end-start===300000 && end<=scored && scored<=received && received<=Date.now() && received-end>240000);
+    need(row.delivery_class==='historical-shadow' && row.freshness==='historical');
+    const section=make('section',undefined,'panel');section.style.padding='20px';
+    section.append(make('h2','DFP · NVIDIA Morpheus · GPU'));
+    section.append(make('p','ผลย้อนหลัง (historical-shadow) · ไม่ใช่สถานะปัจจุบัน','notice warn'));
+    section.append(make('h3','Reconstruction Error'));
+    const score=make('p',row.reconstruction_score);score.style.fontSize='28px';score.style.fontWeight='700';section.append(score);
+    section.append(make('p','ค่าความคลาดเคลื่อนจากการสร้างข้อมูลกลับ ไม่ใช่เปอร์เซ็นต์ความเสี่ยง ความรุนแรง หรือคำยืนยันการโจมตี'));
+    const table=make('table'),body=make('tbody');
+    const add=(label,value)=>{const tr=make('tr');tr.append(make('th',label),make('td',value));body.append(tr);};
+    add('อุปกรณ์ประมวลผล',row.gpu_name+' · '+row.device);
+    add('GPU UUID',row.gpu_uuid);add('Morpheus execution mode',row.morpheus_mode+' · ตรวจยืนยัน GPU forward แล้ว');
+    const thai=new Intl.DateTimeFormat('th-TH-u-ca-gregory',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+    for(const [label,key] of [['เริ่มช่วงข้อมูล','window_start_utc'],['สิ้นสุดช่วงข้อมูล','window_end_utc'],['ประมวลผลคะแนน','scored_at_utc'],['จัดเตรียมผลสำหรับส่ง','received_at_utc']]) {
+      add(label+' · UTC',row[key]);add(label+' · เวลาไทย (UTC+7)',thai.format(new Date(row[key])));
+    }
+    add('จำนวนรายการต้นทางที่รวมในช่วงนี้',row.membership_count);add('Model SHA256',row.model_sha256);
+    table.append(body);section.append(table);
+    section.append(make('p','ข้อมูล auth ของ Agent003 ในช่วงที่ระบุ · ยังไม่ผ่าน quality acceptance และยังไม่มี threshold สำหรับตัดสินการโจมตี'));
+    section.append(make('p','Automated response OFF · ยังไม่ได้แทน BERT ครบ pipeline'));
+    section.append(make('p','หน้านี้อ่านผลที่บันทึกใน OpenSearch แล้วเท่านั้น การโหลดใหม่ไม่รันโมเดลหรือเริ่ม GPU'));
+    return section;
+  }
   function mount() {
     active?.abort(); const token = ++generation;
     const root = document.getElementById('dfp-diagnostic-root'); if (!root) return;
@@ -60,6 +98,12 @@
         }
         if (!response.ok) throw new Error();
         const data = await response.json(); if (!current(id)) return;
+        if (data?.schema_version === 'dfp-gpu-diagnostic-view-1') {
+          const content=renderGpu(data);
+          notice.textContent='GPU historical shadow · Automated response OFF';
+          detail.replaceChildren(content);status.textContent='อ่านผล GPU ครบ 1 window จาก OpenSearch · ไม่มี inference ใหม่';
+          return;
+        }
         if (data?.schema_version === 'dfp-shadow-diagnostic-view-1') {
           const fragment = renderShadow(data);
           notice.textContent = 'Stored DFP shadow result · ผลทดลอง · Automated response OFF';
