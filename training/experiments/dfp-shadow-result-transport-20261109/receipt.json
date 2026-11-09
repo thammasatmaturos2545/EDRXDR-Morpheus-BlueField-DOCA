@@ -1,0 +1,34 @@
+{
+  "baseline_commit": "460928a51c1e4ebab2129690791f2ad11d09e246",
+  "source_sha256": {
+    "adapter_core.py": "9947c8b625c18b345ec7928f1e45c28609172e312150f40a607ab49fb39504d1",
+    "contract_checks.py": "987c7c31c3196c4dc36b5d7efb933971099bc3a5461e2f862b67f6e09508871e",
+    "dfp_result_adapter.py": "b1ef54d143307583afdbec00f7535795c1d0cde5fdbea466f6c4f45c25a48b60",
+    "test_dfp_result_adapter.py": "d13a77392c67ac8f78ae1f1068e3b4898325ca291074385f066e68cf2021df5d",
+    "dfp_shadow_transport.py": "088c13a45080dea29142da8206a0cff895f8b4dfce06a7a950bde7d126f17c29",
+    "test_dfp_shadow_transport.py": "6d564ac056d83ea982c5d197830daf20b45e0bdb7f948f52c599c03b4aa1d0d1",
+    "dfp_one_document_delivery.py": "0800243a9fae53ac9b57de39f6a27ef2030fbdab4c9d96a94701d92f893256b7",
+    "upstream-shadow-contract-source.txt": "5d19a61c79459bfa8a90f939c466131ecd0b8f8bc026330f9e1616bd74a7c3c0"
+  },
+  "upstream_source_sha256": {
+    "adapter_core.py": "9947c8b625c18b345ec7928f1e45c28609172e312150f40a607ab49fb39504d1",
+    "shadow_contract.py": "5d19a61c79459bfa8a90f939c466131ecd0b8f8bc026330f9e1616bd74a7c3c0"
+  },
+  "operator_reported_synthetic_tests_passed": 18,
+  "delivery": {
+    "status": "DFP_HISTORICAL_SHADOW_DOCUMENT_DELIVERY_PASS",
+    "index": "edrxdr-dfp-shadow-v1",
+    "document_id": "cd32b42c1eea48f055f53f78fdfb31bc168c09bc6de2b86c187998b7ca20aeeb",
+    "documents_verified": 1,
+    "acknowledged_and_exact_readback": true,
+    "delivery_class": "historical-shadow",
+    "native_score_exported": false,
+    "new_model_calls": 0,
+    "kafka_commits": 0,
+    "service_changed": false,
+    "bert_index_modified": false,
+    "production_ready": false,
+    "automated_response_enabled": false
+  },
+  "private_payload_or_model_copied": false
+}
