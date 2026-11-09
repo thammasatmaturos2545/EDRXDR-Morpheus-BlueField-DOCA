@@ -1,0 +1,15 @@
+{
+  "files": {
+    "README.md": "a4fb11eb58144795ec2dd7f9662fce73dc7f279f102ece11aaaf7a597932862e",
+    "__main__.py": "ef185bbedade92748021a01316e0f2828882bc814e49e54d1be91c37964ceb17",
+    "adapter_core.py": "9947c8b625c18b345ec7928f1e45c28609172e312150f40a607ab49fb39504d1",
+    "binding_contract.py": "1c05b2dfcf688ff0d812d727aa547be0202a9924b5f27b47e6cc9f2d07b71c00",
+    "cpu_backend.py": "4fc7cb7457a20bc9a9234b89d8295438bd75230b8dedf8dd92f28d3d4b724afe",
+    "inspect_account_binding.py": "6077d31093fff4c67a45d040ce38e60e3cc1e225960b0e397942d7b298c7997a",
+    "journal_adapter.py": "f9c9727a1b13e89cdad86dbe0675086d2c9de73404947a8b1a36694e1f984e9e",
+    "run_shadow.py": "0e2aff1807cc728039b30acd36d5d755d8fbe1094d5f341100b769daa4db99f5",
+    "shadow_contract.py": "5d19a61c79459bfa8a90f939c466131ecd0b8f8bc026330f9e1616bd74a7c3c0",
+    "shadow_worker.py": "de48de4fb98cb1b01842e37668ba96d2d8a6bffd4de4a7fffdd710d4b32b4461",
+    "test_shadow.py": "2fe83a3c17320ccd777e76a0951758bd8169e9cdd97c9e87634134286d54f124"
+  }
+}

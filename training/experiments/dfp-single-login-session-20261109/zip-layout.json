@@ -1,0 +1,258 @@
+{
+  "archive_sha256": "4044265d3e51f0c6eb5fb9f303e0fe035cb2dbbd8afcfef0734db406d6348e45",
+  "comment_hex": "",
+  "entries": [
+    {
+      "filename": "__main__.py",
+      "date_time": [
+        2026,
+        11,
+        8,
+        22,
+        34,
+        0
+      ],
+      "compress_type": 8,
+      "create_system": 0,
+      "create_version": 20,
+      "extract_version": 20,
+      "flag_bits": 0,
+      "volume": 0,
+      "internal_attr": 0,
+      "external_attr": 25165824,
+      "comment_hex": "",
+      "extra_hex": ""
+    },
+    {
+      "filename": "adapter_core.py",
+      "date_time": [
+        2026,
+        11,
+        8,
+        22,
+        34,
+        0
+      ],
+      "compress_type": 8,
+      "create_system": 0,
+      "create_version": 20,
+      "extract_version": 20,
+      "flag_bits": 0,
+      "volume": 0,
+      "internal_attr": 0,
+      "external_attr": 25165824,
+      "comment_hex": "",
+      "extra_hex": ""
+    },
+    {
+      "filename": "binding_contract.py",
+      "date_time": [
+        2026,
+        11,
+        8,
+        22,
+        34,
+        0
+      ],
+      "compress_type": 8,
+      "create_system": 0,
+      "create_version": 20,
+      "extract_version": 20,
+      "flag_bits": 0,
+      "volume": 0,
+      "internal_attr": 0,
+      "external_attr": 25165824,
+      "comment_hex": "",
+      "extra_hex": ""
+    },
+    {
+      "filename": "cpu_backend.py",
+      "date_time": [
+        2026,
+        11,
+        8,
+        22,
+        34,
+        0
+      ],
+      "compress_type": 8,
+      "create_system": 0,
+      "create_version": 20,
+      "extract_version": 20,
+      "flag_bits": 0,
+      "volume": 0,
+      "internal_attr": 0,
+      "external_attr": 25165824,
+      "comment_hex": "",
+      "extra_hex": ""
+    },
+    {
+      "filename": "inspect_account_binding.py",
+      "date_time": [
+        2026,
+        11,
+        8,
+        22,
+        34,
+        0
+      ],
+      "compress_type": 8,
+      "create_system": 0,
+      "create_version": 20,
+      "extract_version": 20,
+      "flag_bits": 0,
+      "volume": 0,
+      "internal_attr": 0,
+      "external_attr": 25165824,
+      "comment_hex": "",
+      "extra_hex": ""
+    },
+    {
+      "filename": "journal_adapter.py",
+      "date_time": [
+        2026,
+        11,
+        8,
+        22,
+        34,
+        0
+      ],
+      "compress_type": 8,
+      "create_system": 0,
+      "create_version": 20,
+      "extract_version": 20,
+      "flag_bits": 0,
+      "volume": 0,
+      "internal_attr": 0,
+      "external_attr": 25165824,
+      "comment_hex": "",
+      "extra_hex": ""
+    },
+    {
+      "filename": "README.md",
+      "date_time": [
+        2026,
+        11,
+        8,
+        22,
+        34,
+        0
+      ],
+      "compress_type": 8,
+      "create_system": 0,
+      "create_version": 20,
+      "extract_version": 20,
+      "flag_bits": 0,
+      "volume": 0,
+      "internal_attr": 0,
+      "external_attr": 25165824,
+      "comment_hex": "",
+      "extra_hex": ""
+    },
+    {
+      "filename": "run_shadow.py",
+      "date_time": [
+        2026,
+        11,
+        8,
+        22,
+        34,
+        0
+      ],
+      "compress_type": 8,
+      "create_system": 0,
+      "create_version": 20,
+      "extract_version": 20,
+      "flag_bits": 0,
+      "volume": 0,
+      "internal_attr": 0,
+      "external_attr": 25165824,
+      "comment_hex": "",
+      "extra_hex": ""
+    },
+    {
+      "filename": "shadow_contract.py",
+      "date_time": [
+        2026,
+        11,
+        8,
+        22,
+        34,
+        0
+      ],
+      "compress_type": 8,
+      "create_system": 0,
+      "create_version": 20,
+      "extract_version": 20,
+      "flag_bits": 0,
+      "volume": 0,
+      "internal_attr": 0,
+      "external_attr": 25165824,
+      "comment_hex": "",
+      "extra_hex": ""
+    },
+    {
+      "filename": "shadow_worker.py",
+      "date_time": [
+        2026,
+        11,
+        8,
+        22,
+        34,
+        0
+      ],
+      "compress_type": 8,
+      "create_system": 0,
+      "create_version": 20,
+      "extract_version": 20,
+      "flag_bits": 0,
+      "volume": 0,
+      "internal_attr": 0,
+      "external_attr": 25165824,
+      "comment_hex": "",
+      "extra_hex": ""
+    },
+    {
+      "filename": "test_shadow.py",
+      "date_time": [
+        2026,
+        11,
+        8,
+        22,
+        34,
+        0
+      ],
+      "compress_type": 8,
+      "create_system": 0,
+      "create_version": 20,
+      "extract_version": 20,
+      "flag_bits": 0,
+      "volume": 0,
+      "internal_attr": 0,
+      "external_attr": 25165824,
+      "comment_hex": "",
+      "extra_hex": ""
+    },
+    {
+      "filename": "MANIFEST.json",
+      "date_time": [
+        2026,
+        11,
+        8,
+        22,
+        34,
+        0
+      ],
+      "compress_type": 8,
+      "create_system": 0,
+      "create_version": 20,
+      "extract_version": 20,
+      "flag_bits": 0,
+      "volume": 0,
+      "internal_attr": 0,
+      "external_attr": 25165824,
+      "comment_hex": "",
+      "extra_hex": ""
+    }
+  ]
+}

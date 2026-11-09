@@ -1,0 +1,2 @@
+# Preserve checksum-pinned public reference source bytes (including original CRLF).
+* -text -filter -ident
