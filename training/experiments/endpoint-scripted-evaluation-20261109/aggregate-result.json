@@ -1,0 +1,53 @@
+{
+  "status": "ENDPOINT_EVALUATION_EXISTING_EVIDENCE_REPLAY_PASS",
+  "cases": 15,
+  "records_replayed": 333,
+  "source_pins_verified": true,
+  "scenario_ledger_verified": true,
+  "case_hashes_verified": 15,
+  "rule_conformance_mismatches": 0,
+  "scenario_results": {
+    "quiet": {
+      "cases": 3,
+      "matched_cases": 0,
+      "events": 9
+    },
+    "bulk-write": {
+      "cases": 3,
+      "matched_cases": 0,
+      "events": 36
+    },
+    "rename-only": {
+      "cases": 3,
+      "matched_cases": 0,
+      "events": 72
+    },
+    "rewrite-rename": {
+      "cases": 3,
+      "matched_cases": 3,
+      "events": 108
+    },
+    "benign-update-collision": {
+      "cases": 3,
+      "matched_cases": 3,
+      "events": 108
+    }
+  },
+  "scripted_normal_cases": 12,
+  "scripted_normal_matched_cases": 3,
+  "positive_control_cases": 3,
+  "positive_control_matched_cases": 3,
+  "elapsed_seconds": 51.411,
+  "controller_peak_rss_kib": 20352,
+  "operational_false_alert_rate": null,
+  "ransomware_precision": null,
+  "ransomware_recall": null,
+  "general_detection_quality_accepted": false,
+  "source_detection_latency_seconds": null,
+  "semantic_limitation": "The frozen rule also matches authorized maintenance with the same file pattern.",
+  "existing_summary_sha256": "40ecb420cc9af58438763e624e57fab6485d6012ac49a5305616aaf3e21f7340",
+  "new_capture_started": false,
+  "new_model_calls": 0,
+  "controller_signals": 0,
+  "network_writes": 0
+}

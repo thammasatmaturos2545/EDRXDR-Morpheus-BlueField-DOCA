@@ -1,0 +1,35 @@
+{
+  "baseline_commit": "6e4783917f67e8d56ba0bdcd6bdb6504e7b610f5",
+  "executed_source_sha256": {
+    "endpoint_eval_contract.py": "d2a665bb5a81e5d5062adf07f07e0871dec9f5086f5fc3fe264b93777ad376b6",
+    "endpoint_lab_linux_20261106.py": "7ea0c6cc836bfb95c38e047c36ebcc4ae26e63e48fdee9b72667a4e104e9e9a8",
+    "endpoint_lab_rule_20261106.py": "52baf5c3dac644b038246deb5041f1c1d773d47595f616c0b44559d75d273fc6",
+    "endpoint_lab_simulator_20261106.py": "7a9086db6f1a14573c3652bb287d24d7fa0a76651a9772fd3b2305f65f634486",
+    "run_endpoint_evaluation.py": "f4ceab8e6c85431ffe334301d00d0251ad2e1284018139cfefc126e3d794df9d",
+    "test_endpoint_evaluation.py": "c9923a811a0172bd99d23347baf9b6280e4755b5d80b60c33fdec96193d238df"
+  },
+  "repository_source_sha256": {
+    "endpoint_eval_contract.py": "d2a665bb5a81e5d5062adf07f07e0871dec9f5086f5fc3fe264b93777ad376b6",
+    "endpoint_lab_linux_20261106.py": "7ea0c6cc836bfb95c38e047c36ebcc4ae26e63e48fdee9b72667a4e104e9e9a8",
+    "endpoint_lab_rule_20261106.py": "52baf5c3dac644b038246deb5041f1c1d773d47595f616c0b44559d75d273fc6",
+    "endpoint_lab_simulator_20261106.py": "7a9086db6f1a14573c3652bb287d24d7fa0a76651a9772fd3b2305f65f634486",
+    "run_endpoint_evaluation.py": "f4ceab8e6c85431ffe334301d00d0251ad2e1284018139cfefc126e3d794df9d",
+    "test_endpoint_evaluation.py": "ccdd00e504b071b51b6130be1aee014102819dc520e3c966c62064654aec2785"
+  },
+  "executed_plan_sha256": "aee1b3d58d8d4577f5ce4d2d8bdbc5e6cd4e3bb5b9626c58bcecccf074e50ab4",
+  "repository_plan_sha256": "ca87adc049ecc296624fb4e1bb22e6280d529859c001ee902218637f7f621aac",
+  "audit_helper_sha256": "3e7f365895aadb8020a988e4d67d8f5975e86344e213844836755c9b9c01c81a",
+  "original_summary_sha256": "40ecb420cc9af58438763e624e57fab6485d6012ac49a5305616aaf3e21f7340",
+  "private_run_on_vm": "/mnt/nexus-copilot-mQTssj/endpoint-evaluation-lab-mjuuxsuz/run-evaluation-xc3tggaq",
+  "operator_offline_tests_passed": 8,
+  "private_events_or_baselines_copied": false,
+  "repository_normalizations": [
+    {
+      "file": "test_endpoint_evaluation.py",
+      "change": "Remove extra blank line at EOF",
+      "before_sha256": "c9923a811a0172bd99d23347baf9b6280e4755b5d80b60c33fdec96193d238df",
+      "after_sha256": "ccdd00e504b071b51b6130be1aee014102819dc520e3c966c62064654aec2785",
+      "executed_source_and_private_evidence_unchanged": true
+    }
+  ]
+}
