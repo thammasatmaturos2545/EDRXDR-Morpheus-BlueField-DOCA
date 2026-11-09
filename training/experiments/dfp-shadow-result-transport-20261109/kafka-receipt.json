@@ -1,0 +1,28 @@
+{
+  "baseline_commit": "ad701c93b8ff69416b6d7dea91b9d52914b42a2f",
+  "operator_reported_synthetic_tests_passed": 23,
+  "source_sha256": {
+    "dfp_kafka_bridge.py": "53e8a14e571390a83ebeb0c18c0d1c48134e8f8f5cea9696df229369619dfb34",
+    "test_dfp_kafka_bridge.py": "bb05bfce6d9b14729d34b4f0cfdeeb17a9cfbd00f5c9e314d7307f04f13c38c4",
+    "run_dfp_kafka_once.py": "c29db1ffccfc8d5f9ea14a33037f96f008d20d331fa9ce0386f27ada7c5f2668"
+  },
+  "delivery": {
+    "status": "DFP_ONE_RECORD_KAFKA_SINK_COMMIT_PASS",
+    "topic": "morpheus-dfp-shadow-v1",
+    "index": "edrxdr-dfp-shadow-v1",
+    "produced_records": 1,
+    "consumed_records": 1,
+    "broker_offset": 0,
+    "committed_next_offset": 1,
+    "exact_source_payload_verified": true,
+    "sink_ack_and_readback_verified": true,
+    "delivery_class": "historical-shadow",
+    "consumer_group": "edrxdr-dfp-shadow-1580a4f2c3fcdf7c",
+    "new_model_calls": 0,
+    "legacy_topic_or_group_modified": false,
+    "service_changed": false,
+    "continuous_pipeline_deployed": false,
+    "automated_response_enabled": false
+  },
+  "private_payload_copied": false
+}
