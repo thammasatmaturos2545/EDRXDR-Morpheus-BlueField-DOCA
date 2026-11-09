@@ -3,12 +3,41 @@
   let active = null, generation = 0;
   const make = (tag, text, cls) => { const node = document.createElement(tag); if (text !== undefined) node.textContent = String(text); if (cls) node.className = cls; return node; };
   const finite = n => typeof n === 'number' && Number.isFinite(n) && n >= 0;
+  function renderShadow(data) {
+    const need = value => { if (!value) throw Error('Invalid shadow view'); };
+    const hex = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
+    const exact = (value, fields) => value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).sort().join('|') === fields.split(' ').sort().join('|');
+    need(exact(data, 'schema_version processing_mode source agent_id read_complete total artifact_sha256 production_ready automated_response_allowed quality_metrics_evaluated threshold_selected bert_replaced score_semantics observations'));
+    need(data.schema_version === 'dfp-shadow-diagnostic-view-1' && data.processing_mode === 'saved_shadow_result' && data.source === 'edrxdr-dfp-shadow-v1' && data.agent_id === '003' && data.read_complete === true && data.total === 1 && hex(data.artifact_sha256));
+    for (const key of ['production_ready','automated_response_allowed','quality_metrics_evaluated','threshold_selected','bert_replaced']) need(data[key] === false);
+    need(data.score_semantics === 'reconstruction-error' && Array.isArray(data.observations) && data.observations.length === 1);
+    const row = data.observations[0];
+    need(exact(row, 'observation_id window_start_utc window_end_utc scored_at_utc reconstruction_score membership_count model_sha256 delivery_class freshness'));
+    need(row.observation_id === 'cd32b42c1eea48f055f53f78fdfb31bc168c09bc6de2b86c187998b7ca20aeeb' && hex(row.model_sha256) && finite(row.reconstruction_score));
+    need(Number.isSafeInteger(row.membership_count) && row.membership_count >= 1 && row.membership_count <= 256);
+    for (const key of ['window_start_utc','window_end_utc','scored_at_utc']) need(typeof row[key] === 'string' && /(?:Z|\+00:00)$/.test(row[key]) && Number.isFinite(Date.parse(row[key])));
+    const start=Date.parse(row.window_start_utc), end=Date.parse(row.window_end_utc), scored=Date.parse(row.scored_at_utc);
+    need(start%300000 === 0 && end-start === 300000 && scored >= end && scored-end <= 240000);
+    need((row.delivery_class === 'historical-shadow' && row.freshness === 'historical') || (row.delivery_class === 'fresh-shadow' && ['fresh','stale'].includes(row.freshness)));
+    const fragment=document.createDocumentFragment(), section=make('section',undefined,'panel');
+    section.append(make('h2','DFP authentication · Agent003'));
+    section.append(make('p',row.freshness === 'historical' ? 'ผล shadow ที่บันทึกย้อนหลัง · ไม่ใช่สถานะปัจจุบัน' : row.freshness === 'stale' ? 'ผล shadow หมดช่วงความสด · ไม่ใช่สถานะปัจจุบัน' : 'ผล shadow ภายในช่วงความสด · ยังไม่รับรองคุณภาพ detector'));
+    section.append(make('p','Native reconstruction loss ไม่ใช่ probability, severity หรือคำตัดสินว่าโจมตี'));
+    const table=make('table'), body=make('tbody');
+    for (const [label,value] of [['Window start (UTC)',row.window_start_utc],['Window end (UTC)',row.window_end_utc],['Scored at (UTC)',row.scored_at_utc],['Native loss',row.reconstruction_score],['Source records',row.membership_count],['Model SHA256',row.model_sha256]]) {
+      const tr=make('tr');tr.append(make('th',label),make('td',value));body.append(tr);
+    }
+    table.append(body);section.append(table);
+    section.append(make('p','Source coverage, account/physical identity และ detection quality ยังไม่ accepted · ไม่มี threshold · ไม่ได้แทน BERT ครบ pipeline'));
+    section.append(make('p','หน้านี้อ่านผลที่จัดเก็บแล้วเท่านั้น ไม่เรียก model และไม่ส่งคำสั่ง response'));
+    fragment.append(section); return fragment;
+  }
   function mount() {
     active?.abort(); const token = ++generation;
     const root = document.getElementById('dfp-diagnostic-root'); if (!root) return;
     root.replaceChildren();
     root.append(make('h1', 'DFP Diagnostic · Agent003'));
-    root.append(make('p', 'Frozen CPU result · Offline diagnostic · ยังไม่ใช่ Live detection · Automated response OFF', 'notice warn'));
+    const notice = make('p', 'CPU diagnostic · ยังไม่ใช่ Live detection · Automated response OFF', 'notice warn'); root.append(notice);
     root.append(make('p', 'ข้อมูลใหม่หลังชุดฝึก · ยังไม่ผ่าน quality acceptance และยังไม่ได้แทน BERT'));
     const reload = make('button', 'โหลดผลอีกครั้ง', 'button'); reload.type = 'button';
     const status = make('p', 'กำลังตรวจสิทธิ์และอ่านผล DFP…'); status.setAttribute('role', 'status');
@@ -31,6 +60,13 @@
         }
         if (!response.ok) throw new Error();
         const data = await response.json(); if (!current(id)) return;
+        if (data?.schema_version === 'dfp-shadow-diagnostic-view-1') {
+          const fragment = renderShadow(data);
+          notice.textContent = 'Stored DFP shadow result · ผลทดลอง · Automated response OFF';
+          detail.replaceChildren(fragment);
+          status.textContent = 'อ่านผลครบ 1 window จาก index แยก · ไม่มี inference ใหม่';
+          return;
+        }
         if (!data || data.schema_version !== 'wazuh-dfp-diagnostic-bundle-1' || data.processing_mode !== 'offline_frozen_cpu_diagnostic' ||
           data.source_type !== 'frozen_archive_window_scores' || data.agent_id !== '003' || data.read_complete !== true ||
           data.model_name !== 'EDRXDR-ARCHIVE-CPU-PROTOTYPE' || data.model_version !== '1' ||
