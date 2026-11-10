@@ -1,0 +1,13 @@
+{
+  "ACQUISITION-README.md": "5d95051b1951cc8805c3c3af80056ee5fe26d2eb229c1b5a8c5c544ed1303211",
+  "PASSIVE-SOURCE-README.md": "fb3db20406d49194dd7ff15e1357933a3469905a05fa2f22b858899f54ac01e7",
+  "acquisition_boundary.py": "de7fda5579cae38f9f56b574ef719c7feccea6c1dd4ea07cf6bda4906908ed39",
+  "build_passive_source_from_checkpoint.py": "e67476c84454dab280389398fdb4d6030d55d626ec542500dfeb4690d6222580",
+  "passive_source.py": "9d6d6db0974f9fb56174f0fd8b8d01864adb5bc01e36ac11de056df69fa74931",
+  "passive_source_contract.py": "3a392d756e106e116df9b3e6e14f609fe279c839fffa5d62b02201ac72e44384",
+  "passive_source_loop.py": "fd9931bfa08f273deddbfde0c2102ee914ee74c0fba6bcb123d150135c44efce",
+  "run_acquisition_checks.py": "88c6b7ea7895503ff8fd5c75126a3930f3c998be6a4d5225ee20ee58ffeaf815",
+  "run_passive_source_checks.py": "f234b53e1469144860bf30f9d9960f3b0e4d08917f4b06800a34358b6a78677d",
+  "test_acquisition_boundary.py": "a335a5ba6e8db2e714595e56acddf13220fa6e1784ff3499211a041fcad0d8ef",
+  "test_passive_source.py": "d2a207ea69b42a9094497a1471bd577ed05cd93ae585f9ab1c0037e4070b3cad"
+}

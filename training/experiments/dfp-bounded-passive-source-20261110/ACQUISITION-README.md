@@ -1,0 +1,13 @@
+# Half-open acquisition boundary — OFFLINE ONLY
+
+This package does not execute journalctl or a callback and does not read the current boot, key, binding, source DB or model. It builds/validates a proposed read-only command and validates caller-supplied raw bytes. No collector/service/GPU execution CLI is provided.
+
+The inclusive journal `--until` value is calculated as end minus exactly one microsecond for a half-open [start,end) query. UTC times require explicit Z/+00:00, at most six fractional digits and integer-microsecond arithmetic. Query duration is bounded to one hour as an engineering cap. No timezone conversion, silent rounding or dropping of boundary records occurs. Every supplied record must be inside the exact half-open interval and match the declared boot; violations reject the whole batch. Validated raw bytes remain unchanged.
+
+The fixed command uses the existing pinned journal_exec.command read-only guard, the same five auth program names and a boot bound. It does not add --system, follow, --after-cursor or another input path. The existing --lines=2001 query limit remains compatible with the pinned resource wrapper; batches over 1000 accepted rows stop without truncation. No claim of completeness, no-drop backlog handling or retention continuity follows from this limit.
+
+New tests cover adjacent windows (last microsecond on the left, exact boundary on the right), date rollover, query tampering, invalid/non-UTC times, malformed raw data and flow into the raw adapter without score fabrication. Pure boundary tests use the original resource-wrapper constants/command validator; this does not prove actual resource settings were applied to a journal child. The raw integration fixture uses a synthetic key and messages. Its VM run must use the full pinned original normalizer. Local integration used reviewed normalizer excerpts and does not substitute for VM parity.
+
+Empty bytes can be timestamp-valid without proving acquisition success. Actual stderr/exit/timeout handling must come from the corrected bounded acquisition implementation in a later reviewed launcher. The new functions cannot attest those outcomes. Logical poll checkpoint and raw-record HMAC identity remain distinct from journal resume. Native resume, rotation/retention/gap proof and power-loss/sidecar recovery remain unimplemented or unaccepted.
+
+Run only `python3 -B -X utf8 run_acquisition_checks.py` in the newly prepared candidate. It verifies source pins and runs the prior 142 synthetic tests plus 16 boundary tests, not a new source round. No old opt-in collector/model/execution script is authorized by copying this source. Existing runtime and repository remain unchanged.
