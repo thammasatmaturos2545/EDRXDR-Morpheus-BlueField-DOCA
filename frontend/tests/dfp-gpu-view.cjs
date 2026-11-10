@@ -34,6 +34,21 @@ async function render(value,status=200){const rootNode=new Node('root'),window={
   vm.runInNewContext(fs.readFileSync(path.join(root,'public/nexus/dfp-diagnostic.js'),'utf8'),{window,document,location:{hash:'#dfpdiagnostic'},Date,Intl,AbortController,setTimeout,clearTimeout,fetch:async()=>({status,ok:status===200,json:async()=>value})});
   window.NexusDfpDiagnostic.mount();await new Promise(r=>setImmediate(r));return {root:rootNode,reload:()=>rootNode.children.find(n=>n.tag==='button').onclick()};}
 async function main(){
+  assert.equal(lib.GPU_ID,'317d6147c2dac10bd2e58b3c926cff5aa9a533b2e1e6179e10f8d5b7423bd6d2');
+  assert.equal(lib.GPU_DOCUMENT_SHA256,'3094f3083f7ac42eff55207a5bc93ecbd2d505773ce4afdcfca2780b4fab4bba');
+  { const fresh=fixture();
+    fresh._source.observation.window_start_utc='2026-11-10T06:40:00+00:00';
+    fresh._source.observation.window_end_utc='2026-11-10T06:45:00+00:00';
+    fresh._source.observation.score=0.3250841498374939;
+    fresh._source.scored_at_utc='2026-11-10T07:10:00+00:00';
+    fresh._source.received_at_utc='2026-11-10T07:20:00+00:00';
+    const value=lib.projectGpuDocument(fresh,hash(fresh._source),Date.parse('2026-11-10T08:00:00Z'),fresh._id);
+    assert.equal(value.observations[0].reconstruction_score,0.3250841498374939);
+    const rendered=(await render(value)).root.textContent;
+    for(const text of ['13:40:00','13:45:00','06:40:00','06:45:00','0.3250841498374939','Reconstruction Error','Automated response OFF'])assert(rendered.includes(text),text);
+    assert(!rendered.includes('32.5%'));
+  }
+  console.log('PASS November 10 pin, native score and UTC/Thai historical window display');
   for(const score of [0,.026102807372808456,200]){const f=fixture();f._source.observation.score=score;const v=project(f);assert.equal(v.observations[0].reconstruction_score,score);assert.equal(v.observations[0].freshness,'historical');assert(!JSON.stringify(v).includes('record_refs'));assert(!JSON.stringify(v).includes('subject_ref'));}
   console.log('PASS native zero/large loss preserved; late GPU scoring remains historical; browser omits account and member references');
   const mutations=[f=>f._source.full_log='secret',f=>f._source.automated_response_allowed=true,f=>f._source.execution.device='cpu',f=>f._source.execution.gpu_uuid='foreign',f=>f._source.execution.gpu_forward_calls=2,

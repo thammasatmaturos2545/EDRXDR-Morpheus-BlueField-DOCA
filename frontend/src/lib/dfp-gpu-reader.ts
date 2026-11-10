@@ -18,8 +18,8 @@ function time(v: unknown): number {
   const t = Date.parse(v); need(Number.isFinite(t));
   need(new Date(t).toISOString().slice(0,19) === v.slice(0,19)); return t;
 }
-export const GPU_ID = '7df9662378a9d4e6bd399804428c5260a3935a3e93a419b1410aa0d821eaf51b';
-export const GPU_DOCUMENT_SHA256 = '7ef3f4b3100429b202c5cee72fa37a9f87be3daa58def8dd49c6f0507251e15f';
+export const GPU_ID = '317d6147c2dac10bd2e58b3c926cff5aa9a533b2e1e6179e10f8d5b7423bd6d2';
+export const GPU_DOCUMENT_SHA256 = '3094f3083f7ac42eff55207a5bc93ecbd2d505773ce4afdcfca2780b4fab4bba';
 export const GPU_UUID = 'GPU-229e9046-c3a4-7d62-4e1b-2266fd475d11';
 const gpuFields = 'schema_version pipeline_id endpoint_id source_mode delivery_class identity input_run_ref received_at_utc scored_at_utc binding_sha256 observation execution training_performed source_coverage_accepted detection_quality_accepted threshold_selected automated_response_allowed bert_replaced live_deployed semantic_account_mapping_accepted physical_endpoint_identity_verified writer_process_attribution_verified'.split(' ');
 export function projectGpuDocument(raw: unknown, expectedHash: string, now = Date.now(), expectedId: string = GPU_ID) {
