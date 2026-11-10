@@ -11,8 +11,18 @@ export async function GET(request: Request) {
   if (process.env.NEXUS_DFP_DIAGNOSTIC_ENABLED !== "1")
     return NextResponse.json({ error: "DFP diagnostic disabled" }, { status: 503, headers });
   const profile = process.env.NEXUS_DFP_DIAGNOSTIC_PROFILE || "frozen-file";
-  if (!["frozen-file", "shadow-index", "gpu-shadow-index"].includes(profile))
+  if (!["frozen-file", "shadow-index", "gpu-shadow-index", "gpu-batch-index"].includes(profile))
     return NextResponse.json({ error: "DFP diagnostic unavailable" }, { status: 503, headers });
+  if (profile === "gpu-batch-index") {
+    if (new URL(request.url).search) return NextResponse.json({ error: "Query not supported" }, { status: 400, headers });
+    if (busy) return NextResponse.json({ error: "DFP diagnostic busy" }, { status: 503, headers });
+    busy = true;
+    try {
+      const { readGpuBatchDiagnostic } = await import("@/lib/dfp-gpu-batch-reader");
+      return NextResponse.json(await readGpuBatchDiagnostic(), { headers });
+    } catch { return NextResponse.json({ error: "DFP diagnostic unavailable" }, { status: 503, headers }); }
+    finally { busy = false; }
+  }
   if (profile === "gpu-shadow-index") {
     if (new URL(request.url).search) return NextResponse.json({ error: "Query not supported" }, { status: 400, headers });
     if (busy) return NextResponse.json({ error: "DFP diagnostic busy" }, { status: 503, headers });

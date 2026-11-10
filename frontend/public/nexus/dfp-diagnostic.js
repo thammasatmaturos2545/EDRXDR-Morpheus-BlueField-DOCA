@@ -75,7 +75,9 @@
     const root = document.getElementById('dfp-diagnostic-root'); if (!root) return;
     root.replaceChildren();
     root.append(make('h1', 'DFP Diagnostic · Agent003'));
-    const notice = make('p', 'CPU diagnostic · ยังไม่ใช่ Live detection · Automated response OFF', 'notice warn'); root.append(notice);
+    const dfpFooterStatus = document.getElementById('footer-data');
+    if (dfpFooterStatus) dfpFooterStatus.textContent = 'Stored DFP results · Coverage unverified · Automated response OFF';
+    const notice = make('p', 'DFP diagnostic · ผลที่จัดเก็บแล้ว · Automated response OFF', 'notice warn'); root.append(notice);
     root.append(make('p', 'ข้อมูลใหม่หลังชุดฝึก · ยังไม่ผ่าน quality acceptance และยังไม่ได้แทน BERT'));
     const reload = make('button', 'โหลดผลอีกครั้ง', 'button'); reload.type = 'button';
     const status = make('p', 'กำลังตรวจสิทธิ์และอ่านผล DFP…'); status.setAttribute('role', 'status');
@@ -98,6 +100,14 @@
         }
         if (!response.ok) throw new Error();
         const data = await response.json(); if (!current(id)) return;
+        if (data?.schema_version === 'dfp-gpu-batch-diagnostic-view-1') {
+          if (!window.NexusDfpBatchDiagnostic) throw new Error();
+          const content = window.NexusDfpBatchDiagnostic.render(data);
+          notice.textContent = 'GPU historical shadow · 3 windows · Automated response OFF';
+          detail.replaceChildren(content);
+          status.textContent = 'อ่านผลครบ 3 windows / 13 records จาก OpenSearch · ไม่มี inference ใหม่';
+          return;
+        }
         if (data?.schema_version === 'dfp-gpu-diagnostic-view-1') {
           const content=renderGpu(data);
           notice.textContent='GPU historical shadow · Automated response OFF';
