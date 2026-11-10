@@ -1,0 +1,58 @@
+--- committed/stream_core.py
++++ candidate/stream_core.py
+@@ -4,6 +4,7 @@
+ import re
+ import sqlite3
+ from datetime import datetime, timezone
++from contextlib import contextmanager
+ 
+ FEATURES = ('ssh_auth_success', 'ssh_auth_failure', 'pam_session_open',
+             'pam_session_close', 'pam_auth_failure', 'sudo_invocation')
+@@ -64,6 +65,17 @@
+             self.db.execute('INSERT INTO meta VALUES(1,?,?,NULL)', (source_ref, initial_offset))
+             self.db.commit()
+ 
++    @contextmanager
++    def transaction(self):
++        # The outer trusted operation owns commit/rollback. Nested operations
++        # propagate exceptions and never commit a partial poll.
++        if self.db.in_transaction:
++            yield
++        else:
++            with self.db:
++                self.db.execute('BEGIN IMMEDIATE')
++                yield
++
+     def check_limits(self):
+         if self.limits is None:
+             return
+@@ -84,8 +96,7 @@
+         need(len(canonical([records, evidence])) <= 4 * 1024 * 1024)
+         # Each source_ref represents ONE ordered transport partition. Offsets are
+         # synthetic adapter coordinates here, not a journal cursor or Kafka claim.
+-        with self.db:
+-            self.db.execute('BEGIN IMMEDIATE')
++        with self.transaction():
+             source, next_offset, watermark = self.db.execute(
+                 'SELECT source,next_offset,watermark FROM meta').fetchone()
+             position_payload = None
+@@ -184,8 +195,7 @@
+     def close_windows(self, watermark_utc):
+         boundary = epoch(watermark_utc)
+         need(boundary % 300 == 0)
+-        with self.db:
+-            self.db.execute('BEGIN IMMEDIATE')
++        with self.transaction():
+             source, _, old = self.db.execute('SELECT source,next_offset,watermark FROM meta').fetchone()
+             need(old is None or boundary >= old)
+             groups = self.db.execute('''SELECT endpoint,subject,bucket FROM event
+@@ -220,8 +230,7 @@
+     def acknowledge(self, identity, exact_readback_sha256):
+         # Caller supplies readback proof. This core does NOT authenticate a real
+         # sink receipt or commit a source/broker offset.
+-        with self.db:
+-            self.db.execute('BEGIN IMMEDIATE')
++        with self.transaction():
+             row = self.db.execute('SELECT payload FROM outbox WHERE id=?', (identity,)).fetchone()
+             need(row is not None)
+             need(hashlib.sha256(row[0].encode()).hexdigest() == exact_readback_sha256)

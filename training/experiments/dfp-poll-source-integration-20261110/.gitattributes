@@ -1,0 +1,3 @@
+# Preserve exact pinned upstream bytes and unified-diff context.
+corrected/journal_acquisition.py -whitespace
+stream-core-public.diff -whitespace

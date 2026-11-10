@@ -1,0 +1,17 @@
+# DFP normalized poll transaction — OFFLINE CANDIDATE ONLY
+
+This candidate connects synthetic normalized poll envelopes to the existing stream foundation. It has no journal acquisition, cursor-to-reference mapping, scoring, broker, service, GPU or response entry point. Do not use it to start a real observer or adopt an existing private DB.
+
+The preparer verifies the committed foundation, makes a separate copy outside the repository, and changes only transaction nesting in that copy of stream_core.py. The original repository/runtime/DB are preserved. The full source diff and original/candidate hashes are retained. Original tests and new integration tests must run on Linux before further work.
+
+The new boundary commits event deliveries/provenance, source-position refs, closed-window outbox, watermark and a poll receipt/head in one SQLite transaction. Exact saved poll retry after reopen does not replay writes or rewind the cursor. Clean empty normalized polls retain a receipt without fabricating a score or window. Acquisition-error declarations, stderr, truncation, query gaps, clock regressions, changed scope/boot and event conflicts stop before acceptance. Late records are retained as late_not_applied; they cannot silently revise an already emitted window.
+
+The source envelope assumes a trusted future caller: acquisition_success/stderr_clean/truncated are declarations, not independent acquisition proof. Poll hashes are checksums, not signatures. Source/endpoint/subject refs and initial cursor anchor remain caller-bound experimental values. Real cursor mapping, authenticated source identity, boot provenance, recovery from journal rotation, backlog and source retention are not implemented or verified here. An empty normalized poll is not proof that the underlying raw acquisition was empty. A real adapter must account for every acquired record and cannot discard unsupported records to create an empty batch.
+
+The illustrative test scope uses 30 seconds of lateness allowance, a bounded overlapping half-open query interval and an explicit poll count cap. These are engineering examples, not accepted live-source completeness/latency policies. A watermark is a caller-controlled closure policy, never proof of coverage. No threshold, labels, quality, training eligibility or automated action is produced. All scores remain null.
+
+Tests inject an exception before commit and reopen a normally closed synthetic DB. They do NOT prove power-loss recovery, kill -9 recovery, WAL replay or recovery-sidecar handling for this new boundary. The inherited private wrapper still refuses recovery sidecars; preserve and review them instead of deleting them or claiming no write occurred.
+
+Run only `python3 -B -X utf8 run_poll_checks.py` in the newly prepared candidate. This verifies candidate pins and runs the original foundation synthetic suite plus added poll tests. The Linux-only added test uses a newly created owned temporary private directory. No existing observer, binding, key, model or private dataset is opened. There is no network access, install or runtime configuration change.
+
+Remaining work: implement and pin the corrected reader adapter and raw-cursor mapping; define trusted time/watermark and record-accounting rules; test bounded resource/backpressure/STOP/recovery; connect saved model and create-only transport behind verified receipts; get owner scope and GPU booking before any real round. No previous collector/GPU approval is reused.
