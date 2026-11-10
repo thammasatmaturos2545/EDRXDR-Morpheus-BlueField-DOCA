@@ -1,0 +1,19 @@
+{
+  "status": "LOCAL_OBSERVER_SOURCE_SCHEMA_AND_FEATURE_ORDER_MATCH",
+  "actual_vm_source_identity_verified": false,
+  "private_database_read": false,
+  "sources": {
+    "outputs/dfp-prospective-observer-v2-20261105/store.py": {
+      "sha256": "1d8c4b41df15c41e08f1d0dec46e8e477e57637d952036f2e6963376b1dbe02f",
+      "bytes": 6253
+    },
+    "outputs/dfp-prospective-observer-v2-20261105/journal_core.py": {
+      "sha256": "e10f136486dda25f1618d6b2193de15160f833f2c4b04279c16f37da2081df89",
+      "bytes": 7545
+    },
+    "work/nexus-dfp-single-window-shadow-20261108-reference/adapter_core.py": {
+      "sha256": "9947c8b625c18b345ec7928f1e45c28609172e312150f40a607ab49fb39504d1",
+      "bytes": 4411
+    }
+  }
+}
