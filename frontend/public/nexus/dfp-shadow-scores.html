@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NEXUS · DFP Shadow Scores</title>
+<style>
+:root { color-scheme:dark; font-family:system-ui,"Segoe UI",sans-serif }
+* { box-sizing:border-box }
+body { margin:0; background:#0b1220; color:#edf2f9 }
+header { background:#111e32; border-bottom:1px solid #29394f; padding:24px }
+main { max-width:1120px; margin:24px auto; padding:0 18px }
+a { color:#94bfff }
+h1 { margin:10px 0; font-size:26px }
+p, .muted { color:#a8b7c9 }
+.notice { background:#302719; border:1px solid #735d38; border-radius:9px; padding:14px; line-height:1.6 }
+.cards { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:18px 0 }
+.card, .panel { background:#152238; border:1px solid #2a3c53; border-radius:10px; padding:17px }
+.number { font-size:27px; font-weight:700; margin-top:7px }
+.toolbar { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin:18px 0 }
+button,select { background:#152238; color:#edf2f9; padding:10px 12px; border:1px solid #52647e; border-radius:7px }
+button:disabled { opacity:.4 }
+table { border-collapse:collapse; width:100% }
+th,td { padding:12px 9px; text-align:left; border-bottom:1px solid #2a3b51 }
+th { color:#adbed3; font-size:13px }
+.score { font-weight:700; font-variant-numeric:tabular-nums }
+.footer { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:16px }
+@media(max-width:650px) {
+  .cards { grid-template-columns:1fr }
+  table { font-size:12px }
+  th,td { padding:8px 4px }
+}
+</style>
+<script defer src="./dfp-shadow-scores.js"></script>
+</head>
+<body>
+<header>
+  <a href="./index.html#modellab">← NEXUS Model Lab</a>
+  <h1>Morpheus DFP · AI Shadow Scores</h1>
+  <p>Historical CPU Inference · Subject 5-minute Windows</p>
+</header>
+<main>
+  <div class="notice">
+    HISTORICAL / SHADOW / NOT PRODUCTION —
+    คะแนนนี้คือ Raw Reconstruction Error ไม่ใช่ AI Risk %
+    และยังไม่มีการรับรอง AI Severity
+  </div>
+
+  <section class="cards">
+    <div class="card"><div class="muted">Scored Event Contexts</div><div class="number" id="events">—</div></div>
+    <div class="card"><div class="muted">Scored Windows</div><div class="number" id="windows">—</div></div>
+    <div class="card"><div class="muted">Maximum Raw AI Score</div><div class="number" id="maximum">—</div></div>
+  </section>
+
+  <section class="panel">
+    <h2>Verified Historical AI Results</h2>
+    <p class="muted">Event และ Window IDs บนหน้านี้เป็นหมายเลขสำหรับแสดงผล ไม่ใช่ Production Event UID</p>
+
+    <div class="toolbar">
+      <label for="filter">Score Filter</label>
+      <select id="filter">
+        <option value="all">All scores</option>
+        <option value="above1">Raw Score &gt; 1</option>
+        <option value="atmost1">Raw Score ≤ 1</option>
+      </select>
+      <button type="button" id="reload">Reload</button>
+    </div>
+
+    <p id="status" role="status">กำลังตรวจสอบข้อมูล...</p>
+    <p id="login" hidden><a href="/api/nexus/v1/dfp-shadow-scores">Sign in to NEXUS</a></p>
+
+    <table>
+      <thead>
+        <tr><th>Event</th><th>Window</th><th>Raw AI Score</th><th>Model</th><th>Status</th></tr>
+      </thead>
+      <tbody id="results"></tbody>
+    </table>
+
+    <div class="footer">
+      <span id="page-info" class="muted"></span>
+      <div>
+        <button type="button" id="previous">Previous</button>
+        <button type="button" id="next">Next</button>
+      </div>
+    </div>
+  </section>
+
+  <p class="muted">
+    Score scope: subject_5min_window · AI Severity: Not calibrated ·
+    Automated Response: Disabled
+  </p>
+</main>
+</body>
+</html>

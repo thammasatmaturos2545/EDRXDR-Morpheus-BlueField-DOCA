@@ -59,3 +59,6 @@ wazuh/config/wazuh_dashboard/wazuh.yml
 wazuh/config/wazuh_indexer_ssl_certs/
 *.pem
 *.key
+
+# Local private DFP evidence
+/.private/

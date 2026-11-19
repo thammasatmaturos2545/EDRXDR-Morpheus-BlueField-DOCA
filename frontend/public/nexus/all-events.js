@@ -31,40 +31,127 @@
   }
 
 
-  function addAiCell(tr, event) {
-    const td = document.createElement("td");
-    const status = event.ai_status;
-
-    if (
-      status === "matched" &&
+  function validLegacyAi(event) {
+    return (
+      event.ai_status === "matched" &&
       typeof event.ai_score === "number" &&
       Number.isFinite(event.ai_score) &&
       event.ai_score >= 0 &&
       event.ai_score <= 1 &&
       ["low_severity", "high_severity"].includes(event.ai_label)
-    ) {
+    );
+  }
+
+  function addAiCell(tr, event) {
+    const td = document.createElement("td");
+    const status = event.ai_status;
+
+    if (validLegacyAi(event)) {
       const score = document.createElement("strong");
       score.textContent =
         (event.ai_score * 100).toFixed(1) + " / 100";
 
       const label = document.createElement("div");
-      label.textContent = event.ai_label;
+      label.textContent =
+        event.ai_label === "high_severity"
+          ? "High severity"
+          : "Low severity";
+
       label.style.fontSize = "12px";
       label.style.opacity = "0.8";
 
       td.append(score, label);
+
       td.title =
-        "Raw AI score: " + event.ai_score +
-        " | Learned Wazuh severity, not attack probability";
+        "Learned Wazuh severity score. " +
+        "Not DFP anomaly score or attack probability.";
+
+    } else if (status === "matched") {
+      td.textContent = "Invalid AI result";
+    } else if (status === "not_scored") {
+      td.textContent = "Not scored";
+    } else if (status === "conflict") {
+      td.textContent = "Conflict";
+    } else if (status === "unavailable") {
+      td.textContent = "Unavailable";
     } else {
-      td.textContent =
-        status === "not_scored" ? "Not scored" :
-        status === "conflict" ? "Conflict" :
-        "Unavailable";
+      td.textContent = "Not verified";
     }
 
     td.style.whiteSpace = "nowrap";
+    td.style.overflowWrap = "anywhere";
     tr.appendChild(td);
+  }
+
+  function renderAiCoverage(root, events) {
+    root.querySelector("#history-ai-context-banner")?.remove();
+
+    const counts = {
+      scored: 0,
+      notScored: 0,
+      conflict: 0,
+      unavailable: 0,
+      invalid: 0
+    };
+
+    for (const event of events) {
+      if (validLegacyAi(event)) {
+        counts.scored++;
+      } else if (event.ai_status === "not_scored") {
+        counts.notScored++;
+      } else if (event.ai_status === "conflict") {
+        counts.conflict++;
+      } else if (event.ai_status === "unavailable") {
+        counts.unavailable++;
+      } else {
+        counts.invalid++;
+      }
+    }
+
+    const box = document.createElement("div");
+    box.id = "history-ai-context-banner";
+    box.className = "notice";
+
+    Object.assign(box.style, {
+      padding: "16px",
+      margin: "12px 16px",
+      display: "grid",
+      gap: "8px"
+    });
+
+    const title = document.createElement("strong");
+    title.textContent = "AI Analysis · Current History Page";
+
+    const stats = document.createElement("div");
+    stats.textContent =
+      counts.scored + " Scored · " +
+      counts.notScored + " Not scored · " +
+      counts.conflict + " Conflicts · " +
+      counts.unavailable + " Unavailable · " +
+      counts.invalid + " Invalid / unverified";
+
+    const explanation = document.createElement("p");
+    explanation.className = "form-help";
+    explanation.textContent =
+      "Counts apply only to events displayed on this page. " +
+      "Existing scores represent learned Wazuh severity, " +
+      "not Morpheus DFP reconstruction error. " +
+      "Historical DFP window scores are separate and " +
+      "are not attached to these Wazuh events.";
+
+    const link = document.createElement("a");
+    link.href = "#modellab";
+    link.textContent = "View Historical DFP AI Scores in Model Lab";
+
+    box.append(title, stats, explanation, link);
+
+    const header = root.querySelector(".panel-header");
+
+    if (header) {
+      header.insertAdjacentElement("afterend", box);
+    } else {
+      root.prepend(box);
+    }
   }
 
   async function loadHistory(page) {
@@ -72,6 +159,7 @@
     if (!root || busy) return;
 
     busy = true;
+    root.querySelector("#history-ai-context-banner")?.remove();
 
     $("history-error").textContent = "";
     $("history-summary").textContent = "Loading history...";
@@ -105,6 +193,8 @@
       }
 
       if ($("history-view") !== root) return;
+
+      renderAiCoverage(root, data.events);
 
       const fragment = document.createDocumentFragment();
 
