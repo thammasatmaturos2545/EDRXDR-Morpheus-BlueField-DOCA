@@ -1,0 +1,15 @@
+{
+  "source": "STEP122_RC",
+  "source_build_id": "KxK9fYljBXo0OEk35EDGs",
+  "files": {
+    "frontend/public/nexus/index.html": "5bac37d0054fcefc22ab6637f57b3ae8a110b3787bc8deb544c7ee4344d48b27",
+    "frontend/public/nexus/app.js": "116fbc1e169cd6144feb9947120224e920005867a58886a714a07724f6545945",
+    "frontend/public/nexus/all-events.js": "2c252cd0a260db886af2d448bc9703371692d23f098c23a433a085267eec075d",
+    "frontend/public/nexus/threat-history.js": "39c7dc90d65db05cf81a2face1b081d59f9cf776fa3a540e4b5a5552b5b8029a",
+    "frontend/public/nexus/dfp-store-events.js": "70cf710ead5d83009a01eccb7ab19822cabad4b29cdbe55b24358eedc3db1e0c",
+    "frontend/src/app/api/nexus/v1/dfp-step120-store-event-scores/route.ts": "51c53eed379927b8f4224bed5c8e04a22756481637d9843a582a78187da04b21",
+    "dfp/step120_read_store.py": "1fd6728239e583928b91baa2e75480c8d9b2e6d85a692ecf1b72738f52ccbd0c"
+  },
+  "production_ready": false,
+  "private_data_included": false
+}

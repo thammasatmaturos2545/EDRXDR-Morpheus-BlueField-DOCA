@@ -1,0 +1,16 @@
+.attack-history{min-width:0;max-width:100%}
+.attack-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.attack-stats .panel{padding:20px;min-width:0;overflow-wrap:anywhere}
+.attack-stats span{display:block;color:var(--muted);font-size:12px}
+.attack-stats strong{display:block;font-size:29px;margin-top:12px}
+.attack-tactics{display:flex;flex-wrap:wrap;gap:10px}
+.attack-tactic{background:var(--panel);border:1px solid var(--line);padding:8px 12px;border-radius:6px;overflow-wrap:anywhere;max-width:100%}
+.attack-history td{overflow-wrap:anywhere}
+.attack-history .table-wrapper{overflow-x:auto;max-width:100%}
+.attack-history table{min-width:680px}
+.attack-history .panel-header,.attack-history .table-toolbar,.attack-history .table-footer{flex-wrap:wrap;gap:12px;min-width:0}
+.attack-history .table-search{min-width:0;flex:1 1 200px}
+.attack-history .table-search input{min-width:0;width:100%}
+.attack-history .result-count{overflow-wrap:anywhere}
+@media(max-width:768px){.attack-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:360px){.attack-stats{grid-template-columns:1fr}}

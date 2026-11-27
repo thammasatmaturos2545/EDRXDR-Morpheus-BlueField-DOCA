@@ -1,0 +1,3 @@
+# Preserve checksum-pinned RC source bytes.
+frontend/public/nexus/app.js -text whitespace=cr-at-eol
+frontend/public/nexus/index.html -text whitespace=cr-at-eol

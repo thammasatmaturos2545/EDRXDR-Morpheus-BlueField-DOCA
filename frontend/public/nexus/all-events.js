@@ -42,11 +42,89 @@
     );
   }
 
+  function validH100Canary(value) {
+    return !!value &&
+      value.ai_status === "experimental_gpu_scored_uncalibrated" &&
+      value.gpu_backend === "native_morpheus_dfp" &&
+      value.score_scope === "subject_5min_window" &&
+      value.ai_severity === null &&
+      value.source_coverage_accepted === false &&
+      value.source_sync_completeness_validated === false &&
+      value.eligibility_policy_approved === false &&
+      typeof value.raw_anomaly_score === "number" &&
+      Number.isFinite(value.raw_anomaly_score) &&
+      value.raw_anomaly_score >= 0;
+  }
+
   function addAiCell(tr, event) {
     const td = document.createElement("td");
     const status = event.ai_status;
+    const h100 =
+      validH100Canary(event.dfp_h100_step120) &&
+      event.dfp_h100_step120.score_origin === "step120_store"
+        ? event.dfp_h100_step120
+        : validH100Canary(event.dfp_h100_step119) &&
+      event.dfp_h100_step119.score_origin === "step119_snapshot"
+        ? event.dfp_h100_step119
+        : event.dfp_h100_canary;
+    if (validH100Canary(h100)) {
+      const score = document.createElement("strong");
+      score.textContent =
+        "Raw DFP: " + h100.raw_anomaly_score.toPrecision(6);
 
-    if (validLegacyAi(event)) {
+      const label = document.createElement("div");
+      label.textContent =
+        h100.score_origin === "step120_store"
+          ? "H100 GPU · Step120 Stored Snapshot · Experimental"
+          : h100.score_origin === "step119_snapshot"
+          ? "H100 GPU · Step119 Snapshot · Experimental"
+          : "H100 GPU · Canary · Experimental";
+      label.style.fontSize = "11px";
+      label.style.opacity = "0.75";
+
+      td.appendChild(score);
+      td.appendChild(label);
+      td.title =
+        "H100 DFP five-minute window score. " +
+        "Uncalibrated; source gates pending. Not AI severity.";
+
+      tr.appendChild(td);
+      return;
+    }
+
+    if (event.dfp_step120_status === "pending_window") {
+      td.textContent = "Pending window / inference";
+      td.title = "No current-revision score. AI Risk: Not assessed.";
+      tr.appendChild(td);
+      return;
+    }
+
+    const pilot = event.dfp_pilot;
+
+    if (
+      pilot &&
+      pilot.ai_status === "experimental_scored_uncalibrated" &&
+      pilot.ai_severity === null &&
+      pilot.score_scope === "subject_5min_window" &&
+      typeof pilot.raw_anomaly_score === "number" &&
+      Number.isFinite(pilot.raw_anomaly_score) &&
+      pilot.raw_anomaly_score >= 0
+    ) {
+      const score = document.createElement("strong");
+      score.textContent = pilot.raw_anomaly_score.toPrecision(6);
+
+      const label = document.createElement("div");
+      label.textContent = "DFP Pilot · Experimental";
+      label.style.fontSize = "12px";
+      label.style.opacity = "0.8";
+
+      td.append(score, label);
+      td.title =
+        "Morpheus DFP reconstruction error for a subject/5-minute " +
+        "window. Uncalibrated; not attack probability or AI severity. " +
+        "Model SHA256: " + pilot.model_sha256;
+
+    } else if (validLegacyAi(event)) {
       const score = document.createElement("strong");
       score.textContent =
         (event.ai_score * 100).toFixed(1) + " / 100";
@@ -88,6 +166,11 @@
 
     const counts = {
       scored: 0,
+      pendingWindow: 0,
+      h100Step120: 0,
+      h100Step119: 0,
+      h100Canary: 0,
+      pilot: 0,
       notScored: 0,
       conflict: 0,
       unavailable: 0,
@@ -95,7 +178,21 @@
     };
 
     for (const event of events) {
-      if (validLegacyAi(event)) {
+      if (validH100Canary(event.dfp_h100_step120) &&
+          event.dfp_h100_step120.score_origin === "step120_store") {
+        counts.h100Step120++;
+      } else if (validH100Canary(event.dfp_h100_step119) &&
+          event.dfp_h100_step119.score_origin === "step119_snapshot") {
+        counts.h100Step119++;
+      } else if (validH100Canary(event.dfp_h100_canary)) {
+        counts.h100Canary++;
+      } else if (event.dfp_step120_status === "pending_window") {
+        counts.pendingWindow++;
+      } else if (event.dfp_pilot &&
+          event.dfp_pilot.ai_status ===
+            "experimental_scored_uncalibrated") {
+        counts.pilot++;
+      } else if (validLegacyAi(event)) {
         counts.scored++;
       } else if (event.ai_status === "not_scored") {
         counts.notScored++;
@@ -124,7 +221,12 @@
 
     const stats = document.createElement("div");
     stats.textContent =
-      counts.scored + " Scored · " +
+      counts.pendingWindow + " Pending window / inference · " +
+      counts.h100Step120 + " H100 Step120 scored · " +
+      counts.h100Step119 + " H100 Step119 scored · " +
+      counts.h100Canary + " H100 canary scored · " +
+      counts.pilot + " DFP pilot experimental · " +
+      counts.scored + " Legacy scored · " +
       counts.notScored + " Not scored · " +
       counts.conflict + " Conflicts · " +
       counts.unavailable + " Unavailable · " +
@@ -133,11 +235,12 @@
     const explanation = document.createElement("p");
     explanation.className = "form-help";
     explanation.textContent =
-      "Counts apply only to events displayed on this page. " +
-      "Existing scores represent learned Wazuh severity, " +
-      "not Morpheus DFP reconstruction error. " +
-      "Historical DFP window scores are separate and " +
-      "are not attached to these Wazuh events.";
+      "Counts apply only to this page. H100 snapshot and Canary " +
+      "scores are associated by Event UID with experimental " +
+      "5-minute behavior windows; they are not continuous scoring. " +
+      "Raw DFP is not attack probability or calibrated severity. " +
+      "AI Risk: Not assessed (calibration pending). " +
+      "Legacy scores remain separate.";
 
     const link = document.createElement("a");
     link.href = "#modellab";
@@ -194,7 +297,312 @@
 
       if ($("history-view") !== root) return;
 
+      // Development-only pilot overlay. Legacy history remains intact.
+      if (location.port === "3187") {
+        try {
+          const ids = data.events
+            .map(event => event.event_uid)
+            .filter(uid =>
+              typeof uid === "string" &&
+              /^[0-9a-f]{64}$/.test(uid)
+            );
+
+          if (ids.length > 0) {
+            const pilotResponse = await fetch(
+              "/api/nexus/v1/dfp-pilot-event-scores",
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ event_uids: [...new Set(ids)] }),
+                credentials: "same-origin",
+                cache: "no-store",
+                redirect: "error",
+                signal: AbortSignal.timeout(10000)
+              }
+            );
+
+            if (pilotResponse.ok) {
+              const pilotData = await pilotResponse.json();
+
+              if (
+                pilotData.experimental === true &&
+                pilotData.calibrated === false &&
+                Array.isArray(pilotData.scores)
+              ) {
+                const byUid = new Map();
+
+                for (const score of pilotData.scores) {
+                  if (
+                    ids.includes(score.event_uid) &&
+                    score.ai_status ===
+                      "experimental_scored_uncalibrated" &&
+                    score.ai_severity === null &&
+                    Number.isFinite(score.raw_anomaly_score) &&
+                    score.raw_anomaly_score >= 0
+                  ) {
+                    byUid.set(score.event_uid, score);
+                  }
+                }
+
+                for (const event of data.events) {
+                  if (byUid.has(event.event_uid)) {
+                    event.dfp_pilot = byUid.get(event.event_uid);
+                  }
+                }
+              }
+            }
+          }
+        } catch {
+          // Preserve existing Wazuh history on pilot API failure.
+        }
+      }
+
+      if ($("history-view") !== root) return;
+      if (window.location.port === "3187" &&
+          Array.isArray(data.events)) {
+        try {
+          const ids = [...new Set(
+            data.events
+              .map(event => event.event_uid)
+              .filter(uid =>
+                typeof uid === "string" &&
+                /^[0-9a-f]{64}$/.test(uid)
+              )
+          )];
+
+          if (ids.length > 0 && ids.length <= 100) {
+            const response = await fetch(
+              "/api/nexus/v1/dfp-h100-canary-event-scores",
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ event_uids: ids }),
+                credentials: "same-origin",
+                cache: "no-store",
+                redirect: "error",
+                signal: AbortSignal.timeout(10000)
+              }
+            );
+
+            if (response.ok) {
+              const payload = await response.json();
+
+              if (
+                payload.source === "nvidia_morpheus_dfp_h100_canary" &&
+                payload.experimental === true &&
+                payload.calibrated === false &&
+                payload.source_gates_approved === false &&
+                Array.isArray(payload.scores)
+              ) {
+                const mapped = new Map();
+
+                for (const score of payload.scores) {
+                  if (
+                    score &&
+                    typeof score.event_uid === "string" &&
+                    ids.includes(score.event_uid) &&
+                    validH100Canary(score) &&
+                    !mapped.has(score.event_uid)
+                  ) {
+                    mapped.set(score.event_uid, score);
+                  }
+                }
+
+                for (const event of data.events) {
+                  if (mapped.has(event.event_uid)) {
+                    event.dfp_h100_canary = mapped.get(event.event_uid);
+                  }
+                }
+              }
+            }
+          }
+        } catch {
+          // Preserve CPU Pilot and historical History on H100 failure.
+        }
+      }
+
+      // STEP119: H100 experimental snapshot, not continuous scoring.
+      if (window.location.port === "3187") {
+        try {
+          const ids = [...new Set(
+            data.events.map(event => event.event_uid)
+              .filter(uid =>
+                typeof uid === "string" &&
+                /^[0-9a-f]{64}$/.test(uid)
+              )
+          )];
+
+          if (ids.length > 0 && ids.length <= 100) {
+            const response = await fetch(
+              "/api/nexus/v1/dfp-h100-step119-event-scores",
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ event_uids: ids }),
+                credentials: "same-origin",
+                cache: "no-store",
+                redirect: "error",
+                signal: AbortSignal.timeout(10000)
+              }
+            );
+
+            if (response.ok) {
+              const payload = await response.json();
+
+              if (
+                payload.source ===
+                  "nvidia_morpheus_dfp_h100_step119_snapshot" &&
+                payload.snapshot_only === true &&
+                payload.experimental === true &&
+                payload.calibrated === false &&
+                payload.source_gates_approved === false &&
+                payload.scored_windows === 8 &&
+                payload.event_associations === 15 &&
+                Array.isArray(payload.scores)
+              ) {
+                const mapped = new Map();
+
+                for (const score of payload.scores) {
+                  if (
+                    score &&
+                    ids.includes(score.event_uid) &&
+                    validH100Canary(score) &&
+                    score.score_origin === "step119_snapshot" &&
+                    !mapped.has(score.event_uid)
+                  ) {
+                    mapped.set(score.event_uid, score);
+                  }
+                }
+
+                for (const event of data.events) {
+                  if (mapped.has(event.event_uid)) {
+                    event.dfp_h100_step119 =
+                      mapped.get(event.event_uid);
+                  }
+                }
+
+                if (mapped.size > 0) {
+                  const banner = root.querySelector(
+                    "#history-ai-context-banner"
+                  );
+
+                  if (banner) {
+                    const note = document.createElement("div");
+                    note.textContent =
+                      "H100 Step119 Snapshot: " + mapped.size +
+                      " event associations on this page. " +
+                      "Experimental · Uncalibrated · Not AI severity.";
+                    banner.appendChild(note);
+                  }
+                }
+              }
+            }
+          }
+        } catch {
+          // Preserve History, Canary, and CPU Pilot on failure.
+        }
+      }
+
+      // STEP120: H100 experimental snapshot, not continuous scoring.
+      if (window.location.port === "3187") {
+        try {
+          const ids = [...new Set(
+            data.events.map(event => event.event_uid)
+              .filter(uid =>
+                typeof uid === "string" &&
+                /^[0-9a-f]{64}$/.test(uid)
+              )
+          )];
+
+          if (ids.length > 0 && ids.length <= 100) {
+            const response = await fetch(
+              "/api/nexus/v1/dfp-step120-store-event-scores",
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ event_uids: ids }),
+                credentials: "same-origin",
+                cache: "no-store",
+                redirect: "error",
+                signal: AbortSignal.timeout(10000)
+              }
+            );
+
+            if (response.ok) {
+              const payload = await response.json();
+
+              if (
+                payload.source ===
+                  "step120_dynamic_store" &&
+                payload.snapshot_only === true &&
+                payload.experimental === true &&
+                payload.calibrated === false &&
+                payload.source_gates_approved === false &&
+                payload.continuous_scoring_implemented === false &&
+                Array.isArray(payload.statuses) &&
+                Array.isArray(payload.scores)
+              ) {
+                for (const item of payload.statuses) {
+                  if (item && ids.includes(item.event_uid) &&
+                      ["pending_window", "scored_snapshot", "not_in_store"]
+                        .includes(item.status)) {
+                    for (const event of data.events) {
+                      if (event.event_uid === item.event_uid) {
+                        event.dfp_step120_status = item.status;
+                      }
+                    }
+                  }
+                }
+                const mapped = new Map();
+
+                for (const score of payload.scores) {
+                  if (
+                    score &&
+                    ids.includes(score.event_uid) &&
+                    validH100Canary(score) &&
+                    score.score_origin === "step120_store" &&
+                    !mapped.has(score.event_uid)
+                  ) {
+                    mapped.set(score.event_uid, score);
+                  }
+                }
+
+                for (const event of data.events) {
+                  if (mapped.has(event.event_uid)) {
+                    event.dfp_h100_step120 =
+                      mapped.get(event.event_uid);
+                  }
+                }
+
+                if (mapped.size > 0) {
+                  const banner = root.querySelector(
+                    "#history-ai-context-banner"
+                  );
+
+                  if (banner) {
+                    const note = document.createElement("div");
+                    note.textContent =
+                      "H100 Step120 Snapshot: " + mapped.size +
+                      " event associations on this page. " +
+                      "Experimental · Uncalibrated · Not AI severity.";
+                    banner.appendChild(note);
+                  }
+                }
+              }
+            }
+          }
+        } catch {
+          // Preserve History, Canary, and CPU Pilot on failure.
+        }
+      }
+
+      if ($("history-view") !== root) return;
       renderAiCoverage(root, data.events);
+      for (const th of root.querySelectorAll("th")) {
+        if (th.textContent.trim().toLowerCase() === "ai severity") {
+          th.textContent = "AI Score / Evidence";
+        }
+      }
 
       const fragment = document.createDocumentFragment();
 
@@ -244,6 +652,14 @@
       busy = false;
     }
   }
+
+  // Dev-only refresh reads persisted evidence; never starts inference.
+  window.setInterval(() => {
+    if (location.port === "3187" &&
+        location.hash === "#allevents" && !document.hidden && !busy) {
+      loadHistory(currentPage || 1);
+    }
+  }, 20000);
 
   function activate() {
     if (location.hash === "#allevents") {

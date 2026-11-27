@@ -86,17 +86,189 @@
     return `<div class="panel chart-panel"><div class="panel-header"><div><h2>Event activity</h2><p class="panel-subtitle">Telemetry volume and detection activity</p></div><div class="chart-legend"><span class="legend-item"><i class="legend-dot"></i>Events · left</span><span class="legend-item"><i class="legend-dot purple"></i>Alerts · right</span></div></div><div class="chart-area"><svg class="trend-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="Event and alert volume over the selected time window"><defs><linearGradient id="event-gradient" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#3979f3" stop-opacity=".28"/><stop offset="100%" stop-color="#3979f3" stop-opacity=".01"/></linearGradient></defs>${grids}<path d="${area}" fill="url(#event-gradient)"/><path d="${line('events')}" fill="none" stroke="#538dff" stroke-width="2.2" stroke-linejoin="round"/><path d="${line('alerts')}" fill="none" stroke="#ad8afb" stroke-width="1.5" opacity=".7" stroke-linejoin="round"/>${xlabels}${points.map((p,i)=>{const [x,y]=xy(p,i,'events');return `<circle cx="${x}" cy="${y}" r="7" fill="transparent"><title>${E(C.date(p.timestamp))}: ${N(p.events)} events · ${p.alerts} alerts</title></circle>`;}).join('')}</svg></div><div class="chart-bottom"><span>${icon('clock').replace('class="icon ','style="display:inline;width:10px;height:10px;vertical-align:-2px;margin-right:4px" class="icon ')}Time shown in Asia/Bangkok (UTC+7)</span><span>Peak volume <strong>${N(max)} / bucket</strong></span></div></div>`;
   }
   function donut(){const s=C.stats(state.data,state.range,referenceTime()),r=59,c=2*Math.PI*r;let offset=0;const segments=s.severity.filter(i=>i.count).map(i=>{const len=s.alerts?i.count/s.alerts*c:0,html=`<circle cx="75" cy="75" r="${r}" fill="none" stroke="${i.color}" stroke-width="11" stroke-dasharray="${Math.max(0,len-4)} ${c-Math.max(0,len-4)}" stroke-dashoffset="${-offset}" stroke-linecap="round"/>`;offset+=len;return html;}).join('');return `<div class="panel chart-panel"><div class="panel-header"><div><h2>Alert severity</h2><p class="panel-subtitle">Unresolved detections in this window</p></div>${icon('shield')}</div><div class="donut-content"><div class="donut"><svg viewBox="0 0 150 150" role="img" aria-label="${s.severity.map(i=>i.name+': '+i.count).join(', ')}"><circle cx="75" cy="75" r="59" fill="none" stroke="#1c293d" stroke-width="11"/>${segments}</svg><div class="donut-center"><strong>${s.alerts}</strong><span>ACTIVE ALERTS</span></div></div><div class="severity-legend">${s.severity.filter(i=>i.name!=='info'||i.count).map(i=>`<button data-action="severity" data-severity="${i.name}"><span class="legend-dot" style="background:${i.color}"></span>${E(i.name[0].toUpperCase()+i.name.slice(1))}<strong>${i.count}</strong></button>`).join('')}</div></div><div class="chart-bottom"><span>${s.critical?`${s.critical} critical detections require review`:'No critical detections in this window'}</span><button class="link-button" data-action="navigate" data-page="alerts">View queue ${icon('arrow')}</button></div></div>`;}
+
+  // Dev experimental evidence; existing severity remains unchanged.
+  let dfpEntries = new Map();
+  let dfpState = "unavailable";
+  let dfpFetchedAt = 0;
+  const DFP_MODEL =
+    "b4f73c85198e2d92082f003a3848fc615e6d5c220a0344e62532200dd244357e";
+  const DFP_UID = /^[0-9a-f]{64}$/;
+
+  function validDfpScore(score) {
+    return score &&
+      typeof score.raw_anomaly_score === "number" &&
+      Number.isFinite(score.raw_anomaly_score) &&
+      score.raw_anomaly_score >= 0 &&
+      score.model_sha256 === DFP_MODEL &&
+      score.score_origin === "step120_store" &&
+      score.gpu_backend === "native_morpheus_dfp" &&
+      score.score_scope === "subject_5min_window" &&
+      score.ai_status === "experimental_gpu_scored_uncalibrated" &&
+      score.ai_severity === null &&
+      score.ai_risk_level === null &&
+      score.source_coverage_accepted === false &&
+      score.source_sync_completeness_validated === false &&
+      score.eligibility_policy_approved === false &&
+      Number.isSafeInteger(score.window_revision) &&
+      score.window_revision > 0 &&
+      typeof score.window_start_utc === "string" &&
+      Number.isFinite(Date.parse(score.window_start_utc));
+  }
+
+  async function refreshDfpEvidence(data, base) {
+    dfpEntries = new Map();
+    dfpFetchedAt = 0;
+    dfpState = "loading";
+
+    if (location.port !== "3187" || data.meta?.demo !== false) {
+      dfpState = "not_applicable";
+      return;
+    }
+
+    try {
+      const api = new URL(base, location.href);
+      if (api.origin !== location.origin ||
+          !["/api/v1", "/api/nexus/v1"].includes(
+            api.pathname.replace(/\/$/, ""))) {
+        dfpState = "not_applicable";
+        return;
+      }
+
+      const ids = [...new Set(data.alerts.map(
+        alert => alert.evidence?.event_uid
+      ).filter(uid => typeof uid === "string" && DFP_UID.test(uid)))];
+      if (ids.length > 1000) throw new Error("Evidence batch limit");
+      const entries = new Map();
+
+      for (let offset = 0; offset < ids.length; offset += 100) {
+        const batch = ids.slice(offset, offset + 100);
+        const response = await fetch(
+          "/api/nexus/v1/dfp-step120-store-event-scores",
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            cache: "no-store",
+            redirect: "error",
+            signal: AbortSignal.timeout(10000),
+            body: JSON.stringify({ event_uids: batch })
+          }
+        );
+        if (!response.ok) throw new Error("Evidence API unavailable");
+        const payload = await response.json();
+        if (payload.source !== "step120_dynamic_store" ||
+            payload.experimental !== true ||
+            payload.calibrated !== false ||
+            payload.source_gates_approved !== false ||
+            payload.snapshot_only !== true ||
+            !Array.isArray(payload.statuses) ||
+            payload.statuses.length !== batch.length ||
+            !Array.isArray(payload.scores)) {
+          throw new Error("Invalid evidence response");
+        }
+
+        const statuses = new Map();
+        for (const item of payload.statuses) {
+          if (!item || !batch.includes(item.event_uid) ||
+              statuses.has(item.event_uid) ||
+              !["pending_window", "scored_snapshot", "not_in_store"]
+                .includes(item.status)) {
+            throw new Error("Invalid evidence status");
+          }
+          statuses.set(item.event_uid, item.status);
+          entries.set(item.event_uid, { status: item.status });
+        }
+
+        const scored = new Set();
+        for (const score of payload.scores) {
+          if (!validDfpScore(score) ||
+              !batch.includes(score.event_uid) ||
+              statuses.get(score.event_uid) !== "scored_snapshot" ||
+              scored.has(score.event_uid)) {
+            throw new Error("Invalid score evidence");
+          }
+          scored.add(score.event_uid);
+          entries.set(score.event_uid, {
+            status: "scored_snapshot", score
+          });
+        }
+
+        for (const [uid, status] of statuses) {
+          if (status === "scored_snapshot" && !scored.has(uid)) {
+            throw new Error("Missing score evidence");
+          }
+        }
+      }
+
+      dfpEntries = entries;
+      dfpState = "available";
+      dfpFetchedAt = Date.now();
+    } catch {
+      dfpEntries = new Map();
+      dfpState = "unavailable";
+    }
+  }
+
+  function dfpEvidenceCells(alert) {
+    let detail = "Evidence unavailable";
+    if (state.mode !== "api" || state.data.meta?.demo !== false) {
+      detail = "Demo / no real DFP join";
+    } else if (dfpState === "loading") {
+      detail = "Loading evidence";
+    } else if (dfpState === "not_applicable") {
+      detail = "No verified local API binding";
+    } else if (dfpState === "available") {
+      const uid = alert.evidence?.event_uid;
+      const item = dfpEntries.get(uid);
+      if (!DFP_UID.test(uid || "")) {
+        detail = "No verified Event UID";
+      } else if (Date.now() - dfpFetchedAt > 45000) {
+        detail = "Evidence stale";
+      } else if (item?.score) {
+        const score = item.score;
+        detail =
+          "<strong>Raw DFP: " +
+          E(score.raw_anomaly_score.toPrecision(6)) +
+          "</strong><div class=\"cell-secondary\">" +
+          "H100 · Experimental · 5-minute window</div>" +
+          "<div class=\"cell-secondary mono\">" +
+          E(score.window_start_utc) +
+          " · revision " + E(String(score.window_revision)) +
+          "</div><div class=\"cell-secondary mono\">Model " +
+          E(score.model_sha256.slice(0, 12)) + "…</div>";
+      } else if (item?.status === "pending_window") {
+        detail = "Pending window / inference";
+      } else {
+        detail = "No stored DFP score";
+      }
+    }
+
+    return "<td>" + detail + "</td>" +
+      "<td><strong>Not assessed</strong>" +
+      "<div class=\"cell-secondary\">Calibration pending</div></td>";
+  }
+
+
+  // Dev-only refresh; reading evidence never starts GPU inference.
+  window.setInterval(() => {
+    if (location.port === "3187" && state.page === "alerts" &&
+        state.mode === "api" && !document.hidden && !state.busy) {
+      refresh(true);
+    }
+  }, 20000);
+
   function alertRows(overview=false){return C.filterAlerts(state.data,{...state.alertFilter,range:state.range},referenceTime());}
   function alertToolbar(){return `<div class="table-toolbar"><div class="table-search">${icon('search')}<input id="alert-search" value="${E(state.alertFilter.query)}" placeholder="Search detections…" aria-label="Search detections"></div><select class="select" id="severity-filter" aria-label="Filter alerts by severity"><option value="all">All severities</option>${C.SEVERITIES.map(s=>`<option value="${s}" ${state.alertFilter.severity===s?'selected':''}>${s[0].toUpperCase()+s.slice(1)}</option>`).join('')}</select><select class="select" id="status-filter" aria-label="Filter alerts by status">${[['active','Unresolved'],['all','All statuses'],['new','New'],['acknowledged','Acknowledged'],['resolved','Resolved']].map(([v,t])=>`<option value="${v}" ${state.alertFilter.status===v?'selected':''}>${t}</option>`).join('')}</select>${state.page==='alerts'?`<select class="select" id="alert-sort" aria-label="Sort alerts"><option value="newest" ${state.alertFilter.sort==='newest'?'selected':''}>Newest first</option><option value="severity" ${state.alertFilter.sort==='severity'?'selected':''}>Severity first</option></select>`:''}</div>${['source','host','technique'].filter(k=>state.alertFilter[k]).length?`<div class="bulk-bar"><span>${['source','host','technique'].filter(k=>state.alertFilter[k]).map(k=>`${E(k)}: <strong>${E(state.alertFilter[k])}</strong>`).join(' · ')}</span><button class="link-button" data-action="clear-filters">Clear filters</button></div>`:''}`;}
   function tag(text,type=text){return `<span class="tag ${E(type)}">${E(text)}</span>`;}
   function pagination(page,total,size,type){const max=Math.max(1,Math.ceil(total/size));return `<div class="pagination"><button class="button quiet" data-action="paginate" data-type="${type}" data-page-number="${page-1}" ${page<=1?'disabled':''}>Previous</button><span><span class="page-count">${page}</span>/ ${max}</span><button class="button quiet" data-action="paginate" data-type="${type}" data-page-number="${page+1}" ${page>=max?'disabled':''}>Next</button></div>`;}
-  function alertTable(overview=false){const all=alertRows(),size=overview?5:12,page=overview?1:Math.min(state.alertPage,Math.max(1,Math.ceil(all.length/size))),rows=all.slice((page-1)*size,page*size);state.alertPage=page;return `${alertToolbar()}${state.selected.size&&!overview?`<div class="bulk-bar"><span>${state.selected.size} alert${state.selected.size===1?'':'s'} selected</span><button class="button quiet" data-action="bulk-status" data-status="acknowledged">Acknowledge</button><button class="button quiet" data-action="bulk-status" data-status="resolved">Resolve</button><button class="link-button" data-action="clear-selection">Clear</button></div>`:''}<div class="table-wrapper"><table class="${overview?'overview-table':''}"><thead><tr>${!overview?`<th class="checkbox-cell"><input type="checkbox" id="select-page" aria-label="Select alerts on this page" ${rows.length&&rows.every(a=>state.selected.has(a.id))?'checked':''}></th>`:''}<th>SEVERITY</th><th>DETECTION</th><th class="entity-heading">ENDPOINT</th><th class="source-heading">SOURCE</th><th>STATUS</th><th>LAST SEEN</th><th><span class="sr-only">Details</span></th></tr></thead><tbody>${rows.map(a=>`<tr class="clickable" data-action="alert-detail" data-id="${E(a.id)}">${!overview?`<td class="checkbox-cell"><input type="checkbox" data-select-alert="${E(a.id)}" aria-label="Select ${E(a.id)}" ${state.selected.has(a.id)?'checked':''}></td>`:''}<td>${tag(a.severity)}</td><td><div class="alert-title">${E(a.title)}</div><span class="cell-secondary mono">${E(a.id)} ${a.technique?'· '+E(a.technique):''}</span></td><td class="entity-cell"><span class="mono">${E(a.host)}</span><span class="cell-secondary mono">${E(a.ip)}</span></td><td class="source-cell">${tag(a.source,'source')}</td><td><span class="status-text ${E(a.status)}"><span class="status-dot"></span>${a.status==='acknowledged'?'In review':E(a.status[0].toUpperCase()+a.status.slice(1))}</span></td><td><span class="small-label" title="${E(C.date(a.last_seen))}">${E(C.relative(a.last_seen))}</span></td><td><button class="icon-button" data-action="alert-detail" data-id="${E(a.id)}" aria-label="Investigate ${E(a.id)}">${icon('right','row-arrow')}</button></td></tr>`).join('')||`<tr><td colspan="8">${empty('No matching alerts','Adjust the filters or select a wider time window.','clear-filters','Reset filters')}</td></tr>`}</tbody></table></div><div class="table-footer"><span>${all.length?`Showing ${(page-1)*size+1}–${Math.min(page*size,all.length)} of ${N(all.length)} detections`:'0 detections match these filters'}</span>${overview?`<button class="link-button" data-action="navigate" data-page="alerts">Open detection queue ${icon('arrow')}</button>`:pagination(page,all.length,size,'alert')}</div>`;}
+  function alertTable(overview=false){const all=alertRows(),size=overview?5:12,page=overview?1:Math.min(state.alertPage,Math.max(1,Math.ceil(all.length/size))),rows=all.slice((page-1)*size,page*size);state.alertPage=page;return `${alertToolbar()}${state.selected.size&&!overview?`<div class="bulk-bar"><span>${state.selected.size} alert${state.selected.size===1?'':'s'} selected</span><button class="button quiet" data-action="bulk-status" data-status="acknowledged">Acknowledge</button><button class="button quiet" data-action="bulk-status" data-status="resolved">Resolve</button><button class="link-button" data-action="clear-selection">Clear</button></div>`:''}<div class="table-wrapper"><table class="${overview?'overview-table':''}"><thead><tr>${!overview?`<th class="checkbox-cell"><input type="checkbox" id="select-page" aria-label="Select alerts on this page" ${rows.length&&rows.every(a=>state.selected.has(a.id))?'checked':''}></th>`:''}<th>EXISTING SEVERITY</th>${!overview ? "<th>H100 EVIDENCE</th><th>AI RISK</th>" : ""}<th>DETECTION</th><th class="entity-heading">ENDPOINT</th><th class="source-heading">SOURCE</th><th>STATUS</th><th>LAST SEEN</th><th><span class="sr-only">Details</span></th></tr></thead><tbody>${rows.map(a=>`<tr class="clickable" data-action="alert-detail" data-id="${E(a.id)}">${!overview?`<td class="checkbox-cell"><input type="checkbox" data-select-alert="${E(a.id)}" aria-label="Select ${E(a.id)}" ${state.selected.has(a.id)?'checked':''}></td>`:''}<td>${tag(a.severity)}</td>${!overview ? dfpEvidenceCells(a) : ""}<td><div class="alert-title">${E(a.title)}</div><span class="cell-secondary mono">${E(a.id)} ${a.technique?'· '+E(a.technique):''}</span></td><td class="entity-cell"><span class="mono">${E(a.host)}</span><span class="cell-secondary mono">${E(a.ip)}</span></td><td class="source-cell">${tag(a.source,'source')}</td><td><span class="status-text ${E(a.status)}"><span class="status-dot"></span>${a.status==='acknowledged'?'In review':E(a.status[0].toUpperCase()+a.status.slice(1))}</span></td><td><span class="small-label" title="${E(C.date(a.last_seen))}">${E(C.relative(a.last_seen))}</span></td><td><button class="icon-button" data-action="alert-detail" data-id="${E(a.id)}" aria-label="Investigate ${E(a.id)}">${icon('right','row-arrow')}</button></td></tr>`).join('')||`<tr><td colspan="${overview ? 7 : 10}">${empty('No matching alerts','Adjust the filters or select a wider time window.','clear-filters','Reset filters')}</td></tr>`}</tbody></table></div><div class="table-footer"><span>${all.length?`Showing ${(page-1)*size+1}–${Math.min(page*size,all.length)} of ${N(all.length)} detections`:'0 detections match these filters'}</span>${overview?`<button class="link-button" data-action="navigate" data-page="alerts">Open detection queue ${icon('arrow')}</button>`:pagination(page,all.length,size,'alert')}</div>`;}
   function empty(title,subtitle,action,label){return `<div class="empty-state">${icon('search')}<h3>${E(title)}</h3><p>${E(subtitle)}</p>${action?`<button class="button quiet" data-action="${action}">${E(label)}</button>`:''}</div>`;}
   function coveragePanel(){const rows=C.coverage(C.stats(state.data,state.range,referenceTime()).activeRows),max=Math.max(1,...rows.map(r=>r.count));return `<div class="panel"><div class="panel-header"><div><h2>Top ATT&CK techniques</h2><p class="panel-subtitle">Observed in active detections</p></div>${icon('coverage')}</div><div class="coverage-list">${rows.slice(0,5).map(t=>`<div class="technique"><div class="technique-top"><button data-action="technique" data-technique="${E(t.id)}"><span class="technique-code">${E(t.id)}</span>${E(t.name)}</button><span class="technique-count">${t.count}</span></div><div class="bar-track"><div class="bar-fill" style="width:${t.count/max*100}%"></div></div></div>`).join('')||empty('No mapped techniques','Mapped detections will appear here.')}</div><div class="coverage-footer"><span>${rows.length} techniques observed</span><button class="link-button" data-action="navigate" data-page="coverage">Explore ${icon('arrow')}</button></div></div>`;}
   const sourceIcon=s=>({endpoint:'shield',windows:'windows',identity:'identity',network:'network',cloud:'cloud'}[s.kind]||'shield');
   function sourceStrip(){return `<div class="panel sources-panel"><div class="panel-header"><div class="panel-title-line"><h2>Data source health</h2><span class="count-badge">${state.data.sources.length}</span></div><button class="link-button" data-action="navigate" data-page="integrations">Manage sources ${icon('arrow')}</button></div><div class="sources-row">${state.data.sources.map(s=>`<a class="source-mini" href="#integrations"><span class="source-symbol">${icon(sourceIcon(s))}</span><div><strong>${E(s.name)}</strong><small><i class="status-dot ${s.status==='healthy'?'green':s.status==='offline'?'red':'amber'}"></i>${s.status==='healthy'?C.relative(s.last_seen):s.status==='offline'?'No recent events':'Degraded'}</small></div></a>`).join('')||'<div class="panel-body notes-text">No source health data received.</div>'}</div></div>`;}
   function overview(){return pageHeading('Security overview',`A unified view of your environment.<span class="update-divider">|</span>Updated ${E(C.relative(state.data.generated_at))}`)+metrics()+`<div class="chart-grid">${trend()}${donut()}</div><div class="alert-grid"><div class="panel"><div class="panel-header"><div class="panel-title-line"><h2>Detection queue</h2><span class="count-badge">${alertRows().length}</span></div><button class="link-button" data-action="navigate" data-page="alerts">View all ${icon('arrow')}</button></div><div id="alert-table">${alertTable(true)}</div></div>${coveragePanel()}</div>`+sourceStrip();}
-  function alertsPage(){return pageHeading('Threat detection','Prioritize, investigate, and track every detection.',`<button class="button" data-action="export-alerts">${icon('export')}Export CSV</button><button class="button" data-action="refresh" ${state.busy?'disabled':''}>${icon('refresh')}Refresh</button>`)+`<div class="panel"><div class="panel-header"><div><h2>Detection queue</h2><p class="panel-subtitle">Select an alert to review evidence and start an investigation.</p></div><span class="result-count">${N(alertRows().length)} RESULTS</span></div><div id="alert-table">${alertTable()}</div></div>`;}
+  function alertsPage(){return pageHeading('Threat detection','Prioritize, investigate, and track every detection.',`<button class="button" data-action="export-alerts">${icon('export')}Export CSV</button><button class="button" data-action="refresh" ${state.busy?'disabled':''}>${icon('refresh')}Refresh</button>`)+`<div class="panel"><div class="panel-header"><div><h2>Detection queue</h2><p class="panel-subtitle">Select an alert to review evidence and start an investigation.</p></div><span class="result-count">${N(alertRows().length)} RESULTS</span></div><p class="panel-subtitle" style="padding:0 16px">H100 evidence is joined by Event UID. Raw reconstruction error is not attack probability or calibrated risk. Experimental window processing; automated response OFF.</p><div id="alert-table">${alertTable()}</div></div>`;}
   function endpointRows(){return state.data.endpoints.filter(e=>(state.endpointFilter.status==='all'||e.status===state.endpointFilter.status)&&C.matchesQuery(e,state.endpointFilter.query)).sort((a,b)=>b.risk-a.risk);}
   function endpointsPage(){const all=endpointRows(),size=12,page=Math.min(state.endpointPage,Math.max(1,Math.ceil(all.length/size)));state.endpointPage=page;const rows=all.slice((page-1)*size,page*size),online=state.data.endpoints.filter(e=>e.status==='online').length;return pageHeading('Endpoint inventory','Host visibility, agent health, and risk across your environment.',`<button class="button" data-action="export-endpoints">${icon('export')}Export CSV</button>`)+`<div class="panel"><div class="panel-header"><div><h2>Observed endpoints</h2><p class="panel-subtitle">${online} online · ${state.data.endpoints.filter(e=>e.status==='offline').length} offline · ${state.data.endpoints.filter(e=>e.status==='unknown').length} unknown · sampled Wazuh alerts</p></div><span class="result-count">${all.length} HOSTS</span></div><div class="table-toolbar"><div class="table-search">${icon('search')}<input id="endpoint-search" value="${E(state.endpointFilter.query)}" placeholder="Search hostname, IP, or user…" aria-label="Search endpoints"></div><select class="select" id="endpoint-status" aria-label="Endpoint status">${['all','online','offline','unknown'].map(s=>`<option value="${s}" ${state.endpointFilter.status===s?'selected':''}>${s==='all'?'All statuses':s[0].toUpperCase()+s.slice(1)}</option>`).join('')}</select></div><div class="table-wrapper"><table><thead><tr><th>ENDPOINT</th><th>IP ADDRESS</th><th>OPERATING SYSTEM</th><th>STATUS</th><th>RISK SCORE</th><th>LAST SEEN</th><th></th></tr></thead><tbody>${rows.map(e=>`<tr class="clickable" data-action="endpoint-detail" data-id="${E(e.id)}"><td><div class="endpoint-summary"><span class="os-icon">${icon((e.os||'').includes('Windows')?'windows':'logs')}</span><div><strong class="mono">${E(e.host)}</strong><span class="cell-secondary">${E(e.department)} · ${E(e.user)}</span></div></div></td><td class="mono">${E(e.ip)}</td><td>${E(e.os)}</td><td>${tag(e.status)}</td><td>${Number.isFinite(e.risk)?`<div class="risk-score"><strong style="color:${e.risk>=70?'var(--red)':e.risk>=40?'var(--orange)':'var(--green)'}">${e.risk}</strong><div class="bar-track"><div class="bar-fill" style="width:${e.risk}%;background:${e.risk>=70?'var(--red)':e.risk>=40?'var(--orange)':'var(--green)'}"></div></div></div>`:'N/A'}</td><td class="small-label">${e.last_seen?E(C.relative(e.last_seen)):'Unknown'}</td><td>${icon('right','row-arrow')}</td></tr>`).join('')||`<tr><td colspan="7">${empty('No endpoints found','Adjust your search or status filter.')}</td></tr>`}</tbody></table></div><div class="table-footer"><span>Showing ${all.length?(page-1)*size+1:0}–${Math.min(page*size,all.length)} of ${all.length} endpoints</span>${pagination(page,all.length,size,'endpoint')}</div></div>`;}
   function casesPage(){return pageHeading('Investigations','Organize evidence and follow each case through to resolution.',`<button class="button primary" data-action="new-case">${icon('plus')}New case</button>`)+`<div class="grid-three case-board">${[['open','Open'],['investigating','In progress'],['closed','Closed']].map(([status,name])=>{const rows=state.data.cases.filter(c=>c.status===status).sort((a,b)=>C.timestamp(b.created_at)-C.timestamp(a.created_at));return `<section class="case-column"><div class="case-column-heading"><span>${name}</span><span class="count-badge">${rows.length}</span></div><div class="case-list">${rows.map(c=>`<article class="panel case-card" data-action="case-detail" data-id="${E(c.id)}" tabindex="0" role="button" aria-label="Open ${E(c.title)}"><div class="case-meta"><span class="case-id">${E(c.id)}</span>${tag(c.severity)}</div><h3>${E(c.title)}</h3><p>${c.alert_ids.length} linked detection${c.alert_ids.length===1?'':'s'} · ${E(C.relative(c.created_at))}</p><div class="case-card-footer"><span class="assignee"><span class="avatar mini">${E(c.owner.split(' ').map(w=>w[0]).join('').slice(0,2))}</span>${E(c.owner)}</span><span>${c.comments.length} notes</span></div></article>`).join('')||`<div class="panel">${empty('No '+name.toLowerCase()+' cases','Cases will appear here as you investigate alerts.')}</div>`}</div></section>`;}).join('')}</div>`;}
@@ -1057,8 +1229,20 @@
   function newCase(alertId=''){if(!canWrite()){toast('The connected API is read-only.',true);return;}const a=state.data.alerts.find(a=>a.id===alertId);modal('Create investigation',`<form id="case-form" data-alert-id="${E(alertId)}"><div class="form-field"><label for="case-title">Case title</label><input id="case-title" maxlength="240" value="${E(a?'Investigate: '+a.title:'')}" placeholder="Describe the investigation" required></div><div class="grid-two"><div class="form-field"><label for="case-severity">Priority</label><select id="case-severity">${C.SEVERITIES.filter(s=>s!=='info').map(s=>`<option value="${s}" ${s===(a?.severity||'medium')?'selected':''}>${s[0].toUpperCase()+s.slice(1)}</option>`).join('')}</select></div><div class="form-field"><label for="case-owner">Owner</label><input id="case-owner" value="SOC Analyst" maxlength="120" required></div></div><div class="form-field"><label for="case-description">Investigation notes</label><textarea id="case-description" maxlength="5000" placeholder="What should be reviewed?"></textarea></div>${a?`<div class="notice section-gap">${icon('alerts')}Linked alert: ${E(a.id)}</div>`:''}<div class="form-actions"><button class="button primary" type="submit">${icon('plus')}Create case</button><button class="button quiet" type="button" data-action="close-modal">Cancel</button></div></form>`);}
   function normalBase(raw){const s=String(raw).trim().replace(/\/+$/,'');if(s.startsWith('/')&&!s.startsWith('//'))return s;const url=new URL(s);if(!['http:','https:'].includes(url.protocol)||url.username||url.password||url.search||url.hash)throw new Error('Use an HTTP(S) API URL without credentials or query parameters.');if(location.protocol==='https:'&&url.protocol==='http:')throw new Error('This hosted dashboard requires an HTTPS API. Run the Docker package locally to use a local HTTP backend.');return url.href.replace(/\/+$/,'');}
   async function request(path,method='GET',body,base=state.apiBase,token=state.token){const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),20000);try{const response=await fetch(base+path,{method,credentials:'same-origin',signal:controller.signal,cache:'no-store',headers:{Accept:'application/json',...(body?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{})});if(!response.ok){let message='';try{const problem=await response.json();message=problem.error||problem.detail||'';}catch{}throw new Error(`API returned HTTP ${response.status}${message?' · '+String(message).slice(0,300):''}`);}return await response.json();}catch(e){if(e.name==='AbortError')throw new Error('The API request timed out.');if(e instanceof TypeError)throw new Error('Cannot reach the API. Check its URL, HTTPS, network access, and CORS settings.');throw e;}finally{clearTimeout(timeout);}}
-  async function connect(base,token){if(state.busy)return;state.busy=true;render(true);try{base=normalBase(base);const data=C.validateSnapshot(await request('/snapshot?hours='+C.hours(state.range),'GET',undefined,base,token));state.data=data;state.apiBase=base;state.token=token;state.mode='api';state.connected=true;state.connectionError='';state.lastFetch=C.iso(Date.now());state.selected.clear();savePreferences();startTimer();render();toast(data.meta.demo?'Connected to the demo API. Telemetry is synthetic.':'Connected. API telemetry loaded.');}catch(e){toast(e.message,true);}finally{state.busy=false;render(true);}}
-  async function refresh(silent=false){if(state.busy)return;if(state.mode!=='api'){if(!silent)toast(state.mode==='demo'?'Demo snapshot refreshed. Connect an API for live telemetry.':'This is a saved snapshot. Import a new file to update it.');render(true);return;}state.busy=true;if(!silent)render(true);try{const data=C.validateSnapshot(await request('/snapshot?hours='+C.hours(state.range)));state.data=data;state.connected=true;state.connectionError='';state.lastFetch=C.iso(Date.now());render(true);if(state.detail)renderDrawer();if(!silent)toast('Telemetry snapshot updated.');}catch(e){state.connectionError=e.message;state.connected=false;render(true);if(!silent)toast(e.message,true);}finally{state.busy=false;if(!silent)render(true);}}
+  async function connect(base,token){if(state.busy)return;state.busy = true;
+    dfpEntries = new Map();
+    dfpState = "loading";
+    if (state.page === "alerts") render(true);render(true);try{base=normalBase(base);const data=C.validateSnapshot(await request('/snapshot?hours='+C.hours(state.range),'GET',undefined,base,token));await refreshDfpEvidence(data, base);
+    state.data = data;state.apiBase=base;state.token=token;state.mode='api';state.connected=true;state.connectionError='';state.lastFetch=C.iso(Date.now());state.selected.clear();savePreferences();startTimer();render();toast(data.meta.demo?'Connected to the demo API. Telemetry is synthetic.':'Connected. API telemetry loaded.');}catch(e){
+    dfpEntries = new Map();
+    dfpState = "unavailable";toast(e.message,true);}finally{state.busy=false;render(true);}}
+  async function refresh(silent=false){if(state.busy)return;if(state.mode!=='api'){if(!silent)toast(state.mode==='demo'?'Demo snapshot refreshed. Connect an API for live telemetry.':'This is a saved snapshot. Import a new file to update it.');render(true);return;}state.busy = true;
+    dfpEntries = new Map();
+    dfpState = "loading";
+    if (state.page === "alerts") render(true);if(!silent)render(true);try{const data=C.validateSnapshot(await request('/snapshot?hours='+C.hours(state.range)));await refreshDfpEvidence(data, state.apiBase);
+    state.data = data;state.connected=true;state.connectionError='';state.lastFetch=C.iso(Date.now());render(true);if(state.detail)renderDrawer();if(!silent)toast('Telemetry snapshot updated.');}catch(e){
+    dfpEntries = new Map();
+    dfpState = "unavailable";state.connectionError=e.message;state.connected=false;render(true);if(!silent)toast(e.message,true);}finally{state.busy=false;if(!silent)render(true);}}
   function startTimer(){if(timer)clearInterval(timer);if(state.mode==='api'&&state.refreshSeconds)timer=setInterval(()=>{if(!document.hidden)refresh(true);},state.refreshSeconds*1000);}
   async function updateAlert(id,status){if(!canWrite())throw new Error('The connected API is read-only.');const a=state.data.alerts.find(a=>a.id===id);if(!a)return;if(state.mode==='api'){await request('/alerts/'+encodeURIComponent(id),'PATCH',{status});a.status=status;a.timeline.push({at:C.iso(Date.now()),action:status==='resolved'?'Resolved by analyst':status==='acknowledged'?'Acknowledged by analyst':'Reopened by analyst',actor:'SOC Analyst'});}else{a.status=status;a.timeline.push({at:C.iso(Date.now()),action:status==='resolved'?'Resolved by analyst':status==='acknowledged'?'Acknowledged by analyst':'Reopened by analyst',actor:'SOC Analyst'});saveDemoState();}}
   async function patchCase(c,updates){if(!canWrite())throw new Error('The connected API is read-only.');if(state.mode==='api')await request('/cases/'+encodeURIComponent(c.id),'PATCH',updates);Object.assign(c,updates);saveDemoState();}
